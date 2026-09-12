@@ -43,3 +43,18 @@ coverage/
 *.tmp
 *.temp
 .cache/
+
+# Local configuration and private records
+.agents/
+.gkd/
+AGENTS.md
+.vscode/
+.env.*
+*.env
+!.env.example
+*.har
+*.sqlite
+*.sqlite3
+*.db
+*.tgz
+reports/

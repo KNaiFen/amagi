@@ -1,4 +1,5 @@
-import { emitLogWarn, fetchData, isNetworkErrorResult } from 'amagi/model'
+import { logger } from 'amagi/model/logger'
+import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
 import { getKuaishouDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import { KuaishouDataOptionsMap } from 'amagi/types'
@@ -10,6 +11,7 @@ import { AxiosRequestConfig } from 'axios'
  * 快手数据获取模块
  *
  * 注意：为避免循环依赖，此文件直接从具体模块导入，而不是从平台 index 文件导入
+ * 循环依赖链：DataFetchers → getdata → platform/kuaishou → DataFetchers
  */
 import { kuaishouApiUrls, type KuaishouGraphqlRequest, type KuaishouLiveApiRequest } from './API'
 import { kuaishouSign } from './sign'
@@ -51,10 +53,9 @@ const buildLiveApiRequestConfig = (
   cookie?: string,
   requestConfig?: RequestConfig
 ): AxiosRequestConfig => {
-  const signedRequest =
-    request.requiresSign === false
-      ? { url: request.url, headers: {} as Record<string, string> }
-      : kuaishouSign.signLiveApiRequest(request, cookie)
+  const signedRequest = request.requiresSign === false
+    ? { url: request.url, headers: {} as Record<string, string> }
+    : kuaishouSign.signLiveApiRequest(request, cookie)
   const kww = kuaishouSign.generateKww(cookie)
   const isPostRequest = request.method === 'POST'
 
@@ -161,7 +162,9 @@ const createEmptyUserPublicTabData = () => ({
  * @param principalId - 用户主页 principalId
  * @returns 空的 `userWorkList` 结果
  */
-const createEmptyUserWorkListResult = (principalId: string): KuaishouUserWorkListResult => {
+const createEmptyUserWorkListResult = (
+  principalId: string
+): KuaishouUserWorkListResult => {
   return {
     principalId,
     list: [],
@@ -180,7 +183,9 @@ const createEmptyUserWorkListResult = (principalId: string): KuaishouUserWorkLis
  * @param principalId - 用户主页 principalId
  * @returns 空的 `userProfile` 结果
  */
-const createEmptyUserProfileResult = (principalId: string): KuaishouUserProfileResult => {
+const createEmptyUserProfileResult = (
+  principalId: string
+): KuaishouUserProfileResult => {
   return {
     principalId,
     author: {
@@ -249,7 +254,9 @@ const createEmptyUserProfileResult = (principalId: string): KuaishouUserProfileR
  * @param principalId - 直播间 principalId
  * @returns 空的 `liveRoomInfo`
  */
-const createEmptyLiveRoomInfoResult = (principalId: string): KuaishouLiveRoomInfoResult => {
+const createEmptyLiveRoomInfoResult = (
+  principalId: string
+): KuaishouLiveRoomInfoResult => {
   return {
     principalId,
     activeIndex: 0,
@@ -280,7 +287,10 @@ const createEmptyLiveRoomInfoResult = (principalId: string): KuaishouLiveRoomInf
  * @param sensitiveInfo - 用户敏感资料
  * @returns 归一化后的 follow 状态
  */
-const createDerivedFollowState = (userInfo?: Record<string, any>, sensitiveInfo?: Record<string, any>) => {
+const createDerivedFollowState = (
+  userInfo?: Record<string, any>,
+  sensitiveInfo?: Record<string, any>
+) => {
   const followStatus = userInfo?.followStatus ?? sensitiveInfo?.followStatus
 
   if (!followStatus) {
@@ -302,7 +312,10 @@ const createDerivedFollowState = (userInfo?: Record<string, any>, sensitiveInfo?
  * @param sensitiveInfo - 用户敏感资料
  * @returns 归一化后的 follow button 状态
  */
-const createDerivedFollowButtonState = (userInfo?: Record<string, any>, sensitiveInfo?: Record<string, any>) => {
+const createDerivedFollowButtonState = (
+  userInfo?: Record<string, any>,
+  sensitiveInfo?: Record<string, any>
+) => {
   const followStatus = userInfo?.followStatus ?? sensitiveInfo?.followStatus
 
   if (!followStatus) {
@@ -321,7 +334,10 @@ const createDerivedFollowButtonState = (userInfo?: Record<string, any>, sensitiv
  * @param fallback - 兜底数据
  * @returns 归一化后的 tab 数据
  */
-const resolveUserProfileTabData = (payload: unknown, fallback: Record<string, any>) => {
+const resolveUserProfileTabData = (
+  payload: unknown,
+  fallback: Record<string, any>
+) => {
   if (isErrorDetailLike(payload)) {
     return fallback
   }
@@ -352,7 +368,10 @@ const resolveUserProfileTabData = (payload: unknown, fallback: Record<string, an
  * @param payload - `profile/public` 响应
  * @returns 归一化后的作品列表结果
  */
-const resolveKuaishouUserWorkList = (principalId: string, payload: unknown): KuaishouUserWorkListResult => {
+const resolveKuaishouUserWorkList = (
+  principalId: string,
+  payload: unknown
+): KuaishouUserWorkListResult => {
   const fallback = createEmptyUserWorkListResult(principalId)
 
   if (isErrorDetailLike(payload)) {
@@ -383,7 +402,9 @@ const resolveKuaishouUserWorkList = (principalId: string, payload: unknown): Kua
  * @param payload - `liveroom/livedetail` 响应
  * @returns 成功时返回标准化后的 `data`，否则返回 `null`
  */
-const resolveKuaishouLiveDetailData = (payload: unknown): Record<string, any> | null => {
+const resolveKuaishouLiveDetailData = (
+  payload: unknown
+): Record<string, any> | null => {
   if (isErrorDetailLike(payload)) {
     return null
   }
@@ -405,12 +426,20 @@ const resolveKuaishouLiveDetailData = (payload: unknown): Record<string, any> | 
  * @param detailData - `liveroom/livedetail.data`
  * @returns 归一化后的 WebSocket 元信息
  */
-const resolveKuaishouLiveDetailWebsocketMeta = (detailData: Record<string, any> | null) => {
-  const websocketInfo = isRecord(detailData?.websocketInfo) ? detailData.websocketInfo : {}
+const resolveKuaishouLiveDetailWebsocketMeta = (
+  detailData: Record<string, any> | null
+) => {
+  const websocketInfo = isRecord(detailData?.websocketInfo)
+    ? detailData.websocketInfo
+    : {}
 
   return {
-    websocketUrls: Array.isArray(websocketInfo?.websocketUrls) ? websocketInfo.websocketUrls : [],
-    token: typeof websocketInfo?.token === 'string' ? websocketInfo.token : ''
+    websocketUrls: Array.isArray(websocketInfo?.websocketUrls)
+      ? websocketInfo.websocketUrls
+      : [],
+    token: typeof websocketInfo?.token === 'string'
+      ? websocketInfo.token
+      : ''
   }
 }
 
@@ -420,8 +449,12 @@ const resolveKuaishouLiveDetailWebsocketMeta = (detailData: Record<string, any> 
  * @param detailData - `liveroom/livedetail.data`
  * @returns 推荐房间列表
  */
-const resolveKuaishouLiveDetailRecommendList = (detailData: Record<string, any> | null): Record<string, any>[] => {
-  return Array.isArray(detailData?.recommendList) ? detailData.recommendList : []
+const resolveKuaishouLiveDetailRecommendList = (
+  detailData: Record<string, any> | null
+): Record<string, any>[] => {
+  return Array.isArray(detailData?.recommendList)
+    ? detailData.recommendList
+    : []
 }
 
 /**
@@ -430,7 +463,9 @@ const resolveKuaishouLiveDetailRecommendList = (detailData: Record<string, any> 
  * @param author - 原始作者对象
  * @returns 与项目返回结构一致的作者对象
  */
-const normalizeKuaishouLiveAuthor = (author?: Record<string, any>): KuaishouLiveRoomPlayItem['author'] => {
+const normalizeKuaishouLiveAuthor = (
+  author?: Record<string, any>
+): KuaishouLiveRoomPlayItem['author'] => {
   const verifiedDetail = author?.verifiedDetail
 
   return {
@@ -483,11 +518,25 @@ const mergeKuaishouLiveAuthor = (
     ...normalizedFallback,
     ...(hasPopulatedRecord(userInfo) ? userInfo : {}),
     followStatus: userInfo?.followStatus ?? sensitiveInfo?.followStatus ?? normalizedFallback.followStatus,
-    constellation: pickFirstNonEmptyString(userInfo?.constellation, sensitiveInfo?.constellation, normalizedFallback.constellation),
-    cityName: pickFirstNonEmptyString(userInfo?.cityName, sensitiveInfo?.cityName, normalizedFallback.cityName),
-    verifiedStatus: userInfo?.verifiedStatus ?? sensitiveInfo?.verifiedStatus ?? normalizedFallback.verifiedStatus,
-    bannedStatus: userInfo?.bannedStatus ?? sensitiveInfo?.bannedStatus ?? normalizedFallback.bannedStatus,
-    counts: hasPopulatedRecord(userInfo?.counts) ? userInfo.counts : (sensitiveInfo?.counts ?? normalizedFallback.counts)
+    constellation: pickFirstNonEmptyString(
+      userInfo?.constellation,
+      sensitiveInfo?.constellation,
+      normalizedFallback.constellation
+    ),
+    cityName: pickFirstNonEmptyString(
+      userInfo?.cityName,
+      sensitiveInfo?.cityName,
+      normalizedFallback.cityName
+    ),
+    verifiedStatus: userInfo?.verifiedStatus ??
+      sensitiveInfo?.verifiedStatus ??
+      normalizedFallback.verifiedStatus,
+    bannedStatus: userInfo?.bannedStatus ??
+      sensitiveInfo?.bannedStatus ??
+      normalizedFallback.bannedStatus,
+    counts: hasPopulatedRecord(userInfo?.counts)
+      ? userInfo.counts
+      : (sensitiveInfo?.counts ?? normalizedFallback.counts)
   }
 }
 
@@ -498,7 +547,10 @@ const mergeKuaishouLiveAuthor = (
  * @param author - 归一化后的作者对象
  * @returns 用户主页 live 对象
  */
-const mapLiveDetailToUserProfileLiveInfo = (detailData: Record<string, any>, author: KuaishouLiveRoomPlayItem['author']) => {
+const mapLiveDetailToUserProfileLiveInfo = (
+  detailData: Record<string, any>,
+  author: KuaishouLiveRoomPlayItem['author']
+) => {
   const liveStream = isRecord(detailData?.liveStream) ? detailData.liveStream : {}
   const config = isRecord(detailData?.config) ? detailData.config : {}
   const gameInfo = isRecord(detailData?.gameInfo) ? detailData.gameInfo : {}
@@ -507,10 +559,19 @@ const mapLiveDetailToUserProfileLiveInfo = (detailData: Record<string, any>, aut
   return {
     ...detailData,
     id: liveStreamId,
-    poster: pickFirstNonEmptyString(liveStream?.poster, config?.coverUrl, config?.rtCoverUrl),
+    poster: pickFirstNonEmptyString(
+      liveStream?.poster,
+      config?.coverUrl,
+      config?.rtCoverUrl
+    ),
     playUrls: liveStream?.playUrls ?? config?.multiResolutionPlayUrls ?? [],
     caption: config?.caption ?? detailData?.caption ?? '',
-    statrtTime: Number(detailData?.startTime ?? config?.startTime ?? liveStream?.startTime ?? 0),
+    statrtTime: Number(
+      detailData?.startTime ??
+      config?.startTime ??
+      liveStream?.startTime ??
+      0
+    ),
     author,
     gameInfo,
     hasRedPack: Boolean(detailData?.hasRedPack ?? config?.hasRedPack),
@@ -543,7 +604,11 @@ const mapLiveDetailToLiveRoomPlayItem = (
   const config = isRecord(detailData?.config) ? detailData.config : {}
   const gameInfo = isRecord(detailData?.gameInfo) ? detailData.gameInfo : {}
   const liveStreamId = pickFirstNonEmptyString(liveStream?.id, config?.liveStreamId)
-  const coverUrl = pickFirstNonEmptyString(config?.coverUrl, config?.rtCoverUrl, liveStream?.poster)
+  const coverUrl = pickFirstNonEmptyString(
+    config?.coverUrl,
+    config?.rtCoverUrl,
+    liveStream?.poster
+  )
 
   return {
     liveStream: {
@@ -591,7 +656,9 @@ const mapLiveDetailToLiveRoomPlayItem = (
  * @param recoItem - 推荐房间对象
  * @returns 归一化后的推荐房间对象
  */
-const mapRecoItemToLiveRoomPlayItem = (recoItem: Record<string, any>): KuaishouLiveRoomPlayItem => ({
+const mapRecoItemToLiveRoomPlayItem = (
+  recoItem: Record<string, any>
+): KuaishouLiveRoomPlayItem => ({
   liveStream: {
     id: recoItem?.liveStream?.id ?? '',
     poster: recoItem?.liveStream?.poster ?? recoItem?.config?.coverUrl ?? '',
@@ -631,7 +698,9 @@ const mapRecoItemToLiveRoomPlayItem = (recoItem: Record<string, any>): KuaishouL
  * @param items - 待去重房间列表
  * @returns 去重后的房间列表
  */
-const dedupeLiveRoomPlayList = (items: Array<KuaishouLiveRoomPlayItem | null>): KuaishouLiveRoomPlayItem[] => {
+const dedupeLiveRoomPlayList = (
+  items: Array<KuaishouLiveRoomPlayItem | null>
+): KuaishouLiveRoomPlayItem[] => {
   const seenLiveStreamIds = new Set<string>()
   const normalizedItems: KuaishouLiveRoomPlayItem[] = []
 
@@ -661,7 +730,7 @@ const dedupeLiveRoomPlayList = (items: Array<KuaishouLiveRoomPlayItem | null>): 
  * @param requestConfig - 外部请求配置（优先级最高）
  * @returns 返回快手数据；当前 user/live 能力已优先走纯协议聚合链路
  */
-export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
+export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap> (
   data: KuaishouDataOptionsMap[T]['opt'],
   cookie?: string,
   requestConfig?: RequestConfig
@@ -686,16 +755,16 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
    * @param config - 附加容错配置
    * @returns 原始响应或标准化错误对象
    */
-  const fetchKuaishouGraphqlPayload = (type: string, request: KuaishouGraphqlRequest, config?: { allowResult2?: boolean }) => {
-    return GlobalGetData(
-      type,
-      {
-        ...baseRequestConfig,
-        url: request.url,
-        data: request.body
-      },
-      config
-    )
+  const fetchKuaishouGraphqlPayload = (
+    type: string,
+    request: KuaishouGraphqlRequest,
+    config?: { allowResult2?: boolean }
+  ) => {
+    return GlobalGetData(type, {
+      ...baseRequestConfig,
+      url: request.url,
+      data: request.body
+    }, config)
   }
 
   /**
@@ -713,16 +782,26 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
     refererPath: string,
     config?: { allowResult2?: boolean }
   ) => {
-    return GlobalGetData(type, buildLiveApiRequestConfig(request, refererPath, cookie, requestConfig), config)
+    return GlobalGetData(
+      type,
+      buildLiveApiRequestConfig(request, refererPath, cookie, requestConfig),
+      config
+    )
   }
 
   switch (data.methodType) {
     case 'videoWork': {
-      return fetchKuaishouGraphqlPayload(data.methodType, kuaishouApiUrls.videoWork({ photoId: data.photoId }))
+      return fetchKuaishouGraphqlPayload(
+        data.methodType,
+        kuaishouApiUrls.videoWork({ photoId: data.photoId })
+      )
     }
 
     case 'comments': {
-      return fetchKuaishouGraphqlPayload(data.methodType, kuaishouApiUrls.comments({ photoId: data.photoId }))
+      return fetchKuaishouGraphqlPayload(
+        data.methodType,
+        kuaishouApiUrls.comments({ photoId: data.photoId })
+      )
     }
 
     case 'userProfile': {
@@ -741,34 +820,90 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
         categoryClassifyPayload,
         liveDetailPayload
       ] = await Promise.all([
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.userInfoById({ principalId: data.principalId }), refererPath),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.userSensitiveInfo({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.profilePublic({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.profilePrivate({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.profileLiked({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.playbackList({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.profileInterestList({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.interestMaskList(), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.categoryConfig(), refererPath),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.categoryData(), refererPath),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.categoryClassify(), refererPath),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.liveDetail({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        })
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.userInfoById({ principalId: data.principalId }),
+          refererPath
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.userSensitiveInfo({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.profilePublic({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.profilePrivate({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.profileLiked({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.playbackList({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.profileInterestList({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.interestMaskList(),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.categoryConfig(),
+          refererPath
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.categoryData(),
+          refererPath
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.categoryClassify(),
+          refererPath
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.liveDetail({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        )
       ])
 
       if (isErrorDetailLike(userInfoPayload)) {
@@ -777,26 +912,44 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
 
       const userProfile = createEmptyUserProfileResult(data.principalId)
       const userInfo = userInfoPayload?.data?.userInfo
-      const sensitiveInfo = isErrorDetailLike(sensitivePayload) ? null : (sensitivePayload?.data?.sensitiveUserInfo ?? null)
+      const sensitiveInfo = isErrorDetailLike(sensitivePayload)
+        ? null
+        : (sensitivePayload?.data?.sensitiveUserInfo ?? null)
       const liveDetailData = resolveKuaishouLiveDetailData(liveDetailPayload)
-      const normalizedAuthor = mergeKuaishouLiveAuthor(liveDetailData?.author, userInfo, sensitiveInfo ?? undefined)
-      const nextPublicData = resolveUserProfileTabData(publicPayload, userProfile.profile.publicData)
-      const nextPrivateData = resolveUserProfileTabData(privatePayload, userProfile.profile.privateData)
-      const nextLikedData = resolveUserProfileTabData(likedPayload, userProfile.profile.likedData)
-      const nextPlaybackData = resolveUserProfileTabData(playbackPayload, userProfile.profile.playbackData)
+      const normalizedAuthor = mergeKuaishouLiveAuthor(
+        liveDetailData?.author,
+        userInfo,
+        sensitiveInfo ?? undefined
+      )
+      const nextPublicData = resolveUserProfileTabData(
+        publicPayload,
+        userProfile.profile.publicData
+      )
+      const nextPrivateData = resolveUserProfileTabData(
+        privatePayload,
+        userProfile.profile.privateData
+      )
+      const nextLikedData = resolveUserProfileTabData(
+        likedPayload,
+        userProfile.profile.likedData
+      )
+      const nextPlaybackData = resolveUserProfileTabData(
+        playbackPayload,
+        userProfile.profile.playbackData
+      )
 
       if (!nextPublicData.live && liveDetailData) {
         nextPublicData.live = mapLiveDetailToUserProfileLiveInfo(liveDetailData, normalizedAuthor)
       }
 
-      const nextInterestList =
-        !isErrorDetailLike(interestListPayload) && Array.isArray(interestListPayload?.data)
-          ? interestListPayload.data
-          : userProfile.profile.interestList
-      const nextInterestMask =
-        !isErrorDetailLike(interestMaskPayload) && Array.isArray(interestMaskPayload?.data)
-          ? interestMaskPayload.data
-          : userProfile.interestMask
+      const nextInterestList = !isErrorDetailLike(interestListPayload) &&
+        Array.isArray(interestListPayload?.data)
+        ? interestListPayload.data
+        : userProfile.profile.interestList
+      const nextInterestMask = !isErrorDetailLike(interestMaskPayload) &&
+        Array.isArray(interestMaskPayload?.data)
+        ? interestMaskPayload.data
+        : userProfile.interestMask
 
       return {
         ...userProfile,
@@ -825,18 +978,17 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
         followButton: createDerivedFollowButtonState(userInfo, sensitiveInfo ?? undefined),
         interestMask: nextInterestMask,
         categoryMask: {
-          config:
-            !isErrorDetailLike(categoryConfigPayload) && Array.isArray(categoryConfigPayload?.data)
-              ? categoryConfigPayload.data
-              : userProfile.categoryMask.config,
-          list:
-            !isErrorDetailLike(categoryClassifyPayload) && Array.isArray(categoryClassifyPayload?.data?.list)
-              ? categoryClassifyPayload.data.list
-              : userProfile.categoryMask.list,
-          hotList:
-            !isErrorDetailLike(categoryDataPayload) && Array.isArray(categoryDataPayload?.data?.list)
-              ? categoryDataPayload.data.list
-              : userProfile.categoryMask.hotList,
+          config: !isErrorDetailLike(categoryConfigPayload) && Array.isArray(categoryConfigPayload?.data)
+            ? categoryConfigPayload.data
+            : userProfile.categoryMask.config,
+          list: !isErrorDetailLike(categoryClassifyPayload) &&
+            Array.isArray(categoryClassifyPayload?.data?.list)
+            ? categoryClassifyPayload.data.list
+            : userProfile.categoryMask.list,
+          hotList: !isErrorDetailLike(categoryDataPayload) &&
+            Array.isArray(categoryDataPayload?.data?.list)
+            ? categoryDataPayload.data.list
+            : userProfile.categoryMask.hotList,
           hasMore: Boolean(categoryClassifyPayload?.data?.hasMore),
           hasMoreHot: Boolean(categoryDataPayload?.data?.hasMore)
         }
@@ -867,19 +1019,43 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
 
     case 'liveRoomInfo': {
       const refererPath = `u/${encodeURIComponent(data.principalId)}`
-      const [liveDetailPayload, userInfoPayload, sensitivePayload, emojiPayload] = await Promise.all([
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.liveDetail({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.userInfoById({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.userSensitiveInfo({ principalId: data.principalId }), refererPath, {
-          allowResult2: true
-        }),
-        fetchKuaishouGraphqlPayload(data.methodType, kuaishouApiUrls.emojiList(), {
-          allowResult2: true
-        })
+      const [
+        liveDetailPayload,
+        userInfoPayload,
+        sensitivePayload,
+        emojiPayload
+      ] = await Promise.all([
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.liveDetail({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.userInfoById({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.userSensitiveInfo({ principalId: data.principalId }),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
+        fetchKuaishouGraphqlPayload(
+          data.methodType,
+          kuaishouApiUrls.emojiList(),
+          {
+            allowResult2: true
+          }
+        )
       ])
 
       if (isErrorDetailLike(liveDetailPayload)) {
@@ -893,11 +1069,20 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
         return liveRoomInfo
       }
 
-      const userInfo = isErrorDetailLike(userInfoPayload) ? undefined : userInfoPayload?.data?.userInfo
-      const sensitiveInfo = isErrorDetailLike(sensitivePayload) ? undefined : sensitivePayload?.data?.sensitiveUserInfo
-      const currentAuthor = mergeKuaishouLiveAuthor(liveDetailData?.author, userInfo, sensitiveInfo)
+      const userInfo = isErrorDetailLike(userInfoPayload)
+        ? undefined
+        : userInfoPayload?.data?.userInfo
+      const sensitiveInfo = isErrorDetailLike(sensitivePayload)
+        ? undefined
+        : sensitivePayload?.data?.sensitiveUserInfo
+      const currentAuthor = mergeKuaishouLiveAuthor(
+        liveDetailData?.author,
+        userInfo,
+        sensitiveInfo
+      )
       const currentLiveRoomItem = mapLiveDetailToLiveRoomPlayItem(liveDetailData, currentAuthor)
-      const liveStreamId = currentLiveRoomItem.liveStream?.id ?? currentLiveRoomItem.config?.liveStreamId
+      const liveStreamId = currentLiveRoomItem.liveStream?.id ??
+        currentLiveRoomItem.config?.liveStreamId
       const currentGameId = liveDetailData?.gameInfo?.id ?? liveDetailData?.gameInfo?.gameId
       const liveDetailWebsocketMeta = resolveKuaishouLiveDetailWebsocketMeta(liveDetailData)
       const liveDetailRecommendList = resolveKuaishouLiveDetailRecommendList(liveDetailData)
@@ -910,30 +1095,51 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
         }
       }
 
-      const shouldFetchWebsocketInfo = liveDetailWebsocketMeta.websocketUrls.length === 0 || !liveDetailWebsocketMeta.token
+      const shouldFetchWebsocketInfo = liveDetailWebsocketMeta.websocketUrls.length === 0 ||
+        !liveDetailWebsocketMeta.token
       const shouldFetchRecommendList = liveDetailRecommendList.length === 0
       const [giftPayload, websocketPayload, recoPayload] = await Promise.all([
-        fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.liveGiftList(liveStreamId), refererPath, {
-          allowResult2: true
-        }),
+        fetchKuaishouLiveApiPayload(
+          data.methodType,
+          kuaishouApiUrls.liveGiftList(liveStreamId),
+          refererPath,
+          {
+            allowResult2: true
+          }
+        ),
         shouldFetchWebsocketInfo
-          ? fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.liveWebsocketInfo(liveStreamId), refererPath, {
+          ? fetchKuaishouLiveApiPayload(
+            data.methodType,
+            kuaishouApiUrls.liveWebsocketInfo(liveStreamId),
+            refererPath,
+            {
               allowResult2: true
-            })
+            }
+          )
           : Promise.resolve(null),
         shouldFetchRecommendList
-          ? fetchKuaishouLiveApiPayload(data.methodType, kuaishouApiUrls.liveReco(currentGameId), refererPath, {
+          ? fetchKuaishouLiveApiPayload(
+            data.methodType,
+            kuaishouApiUrls.liveReco(currentGameId),
+            refererPath,
+            {
               allowResult2: true
-            })
+            }
+          )
           : Promise.resolve(null)
       ])
 
-      const resolvedRecommendList =
-        !isErrorDetailLike(recoPayload) && Array.isArray(recoPayload?.data?.list) ? recoPayload.data.list : liveDetailRecommendList
+      const resolvedRecommendList = !isErrorDetailLike(recoPayload) &&
+        Array.isArray(recoPayload?.data?.list)
+        ? recoPayload.data.list
+        : liveDetailRecommendList
       const recoPlayList = Array.isArray(resolvedRecommendList)
         ? resolvedRecommendList.map((item: Record<string, any>) => mapRecoItemToLiveRoomPlayItem(item))
         : []
-      const nextPlayList = dedupeLiveRoomPlayList([currentLiveRoomItem, ...recoPlayList])
+      const nextPlayList = dedupeLiveRoomPlayList([
+        currentLiveRoomItem,
+        ...recoPlayList
+      ])
 
       return {
         ...liveRoomInfo,
@@ -941,29 +1147,33 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
         activeIndex: 0,
         current: currentLiveRoomItem,
         playList: nextPlayList,
-        websocketUrls:
-          !isErrorDetailLike(websocketPayload) && Array.isArray(websocketPayload?.data?.websocketUrls)
-            ? websocketPayload.data.websocketUrls
-            : liveDetailWebsocketMeta.websocketUrls,
+        websocketUrls: !isErrorDetailLike(websocketPayload) &&
+          Array.isArray(websocketPayload?.data?.websocketUrls)
+          ? websocketPayload.data.websocketUrls
+          : liveDetailWebsocketMeta.websocketUrls,
         token: !isErrorDetailLike(websocketPayload)
           ? (websocketPayload?.data?.token ?? liveDetailWebsocketMeta.token)
           : liveDetailWebsocketMeta.token,
-        noticeList: Array.isArray(liveDetailData?.noticeList) ? liveDetailData.noticeList : liveRoomInfo.noticeList,
+        noticeList: Array.isArray(liveDetailData?.noticeList)
+          ? liveDetailData.noticeList
+          : liveRoomInfo.noticeList,
         loading: false,
         emoji: {
-          iconUrls:
-            !isErrorDetailLike(emojiPayload) && isRecord(emojiPayload?.data?.visionBaseEmoticons?.iconUrls)
-              ? emojiPayload.data.visionBaseEmoticons.iconUrls
-              : liveRoomInfo.emoji.iconUrls,
-          giftList:
-            !isErrorDetailLike(giftPayload) && Array.isArray(giftPayload?.data?.gifts)
-              ? giftPayload.data.gifts
-              : liveRoomInfo.emoji.giftList,
-          giftPanelList:
-            !isErrorDetailLike(giftPayload) && Array.isArray(giftPayload?.data?.giftPanelList)
-              ? giftPayload.data.giftPanelList
-              : liveRoomInfo.emoji.giftPanelList,
-          token: !isErrorDetailLike(giftPayload) ? (giftPayload?.data?.token ?? liveRoomInfo.emoji.token) : liveRoomInfo.emoji.token,
+          iconUrls: !isErrorDetailLike(emojiPayload) &&
+            isRecord(emojiPayload?.data?.visionBaseEmoticons?.iconUrls)
+            ? emojiPayload.data.visionBaseEmoticons.iconUrls
+            : liveRoomInfo.emoji.iconUrls,
+          giftList: !isErrorDetailLike(giftPayload) &&
+            Array.isArray(giftPayload?.data?.gifts)
+            ? giftPayload.data.gifts
+            : liveRoomInfo.emoji.giftList,
+          giftPanelList: !isErrorDetailLike(giftPayload) &&
+            Array.isArray(giftPayload?.data?.giftPanelList)
+            ? giftPayload.data.giftPanelList
+            : liveRoomInfo.emoji.giftPanelList,
+          token: !isErrorDetailLike(giftPayload)
+            ? (giftPayload?.data?.token ?? liveRoomInfo.emoji.token)
+            : liveRoomInfo.emoji.token,
           panelToken: !isErrorDetailLike(giftPayload)
             ? (giftPayload?.data?.panelToken ?? liveRoomInfo.emoji.panelToken)
             : liveRoomInfo.emoji.panelToken,
@@ -975,11 +1185,14 @@ export const KuaishouData = async <T extends keyof KuaishouDataOptionsMap>(
     }
 
     case 'emojiList': {
-      return fetchKuaishouGraphqlPayload(data.methodType, kuaishouApiUrls.emojiList())
+      return fetchKuaishouGraphqlPayload(
+        data.methodType,
+        kuaishouApiUrls.emojiList()
+      )
     }
 
     default:
-      emitLogWarn(`Unknown Kuaishou API method: "${(data as any).methodType}"`)
+      logger.warn(`Unknown Kuaishou API method: "${logger.red((data as any).methodType)}"`)
       return null
   }
 }
@@ -1015,7 +1228,11 @@ const GlobalGetData = async (
       throw networkError
     }
 
-    if (result === '' || !result || (!config?.allowResult2 && typeof result === 'object' && result !== null && result.result === 2)) {
+    if (
+      result === '' ||
+      !result ||
+      (!config?.allowResult2 && typeof result === 'object' && result !== null && result.result === 2)
+    ) {
       const Err: ErrorDetail & { requestBody: string } = {
         errorDescription: '获取响应数据失败！接口返回内容为空！',
         requestType: type ?? '未知请求类型',
@@ -1023,12 +1240,12 @@ const GlobalGetData = async (
         requestBody: JSON.stringify(options.data)
       }
       warningMessage = `
-      获取响应数据失败！原因：接口返回内容为空，你的快手ck可能已经失效！
+      获取响应数据失败！原因：${logger.yellow('接口返回内容为空，你的快手ck可能已经失效！')}
       请求类型：「${type}」
       请求URL：${options.url}
       请求参数：${JSON.stringify(options.data, null, 2)}
       `
-      emitLogWarn(warningMessage)
+      logger.warn(warningMessage)
       const cookieError = new Error(Err.errorDescription)
       Object.assign(cookieError, {
         code: kuaishouAPIErrorCode.COOKIE,

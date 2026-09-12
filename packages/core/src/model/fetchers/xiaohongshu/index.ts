@@ -4,8 +4,8 @@
  */
 
 import { RequestConfig } from 'amagi/server'
+import { mergeRequestConfig } from '../../../server/request-config'
 
-import { resolveBoundRequest } from '../shared/request-config'
 import type {
   XiaohongshuCommentsOptions,
   XiaohongshuHomeFeedOptions,
@@ -69,22 +69,27 @@ export type XiaohongshuFetcher = typeof xiaohongshuFetcher
  * })
  * ```
  */
-export function createBoundXiaohongshuFetcher(cookie: string, requestConfig?: RequestConfig): IBoundXiaohongshuFetcher {
-  const resolveRequest = (override?: RequestConfig) => resolveBoundRequest(cookie, requestConfig, override)
+export function createBoundXiaohongshuFetcher (
+  cookie: string,
+  requestConfig?: RequestConfig
+): IBoundXiaohongshuFetcher {
+  const resolveRequestConfig = (reqConfig?: RequestConfig) => mergeRequestConfig(requestConfig, reqConfig)
 
   return {
-    fetchHomeFeed: (options: XiaohongshuHomeFeedOptions = {}, override?: RequestConfig) =>
-      fetchHomeFeed(options, ...resolveRequest(override)),
-    fetchNoteDetail: (options: XiaohongshuNoteDetailOptions, override?: RequestConfig) =>
-      fetchNoteDetail(options, ...resolveRequest(override)),
-    fetchNoteComments: (options: XiaohongshuCommentsOptions, override?: RequestConfig) =>
-      fetchNoteComments(options, ...resolveRequest(override)),
-    fetchUserProfile: (options: XiaohongshuUserProfileOptions, override?: RequestConfig) =>
-      fetchUserProfile(options, ...resolveRequest(override)),
-    fetchUserNoteList: (options: XiaohongshuUserNotesOptions, override?: RequestConfig) =>
-      fetchUserNoteList(options, ...resolveRequest(override)),
-    searchNotes: (options: XiaohongshuSearchNotesOptions, override?: RequestConfig) => searchNotes(options, ...resolveRequest(override)),
-    fetchEmojiList: (options, override) => fetchEmojiList(options, ...resolveRequest(override))
+    fetchHomeFeed: (options: XiaohongshuHomeFeedOptions = {}, reqConfig?: RequestConfig) =>
+      fetchHomeFeed(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchNoteDetail: (options: XiaohongshuNoteDetailOptions, reqConfig?: RequestConfig) =>
+      fetchNoteDetail(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchNoteComments: (options: XiaohongshuCommentsOptions, reqConfig?: RequestConfig) =>
+      fetchNoteComments(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchUserProfile: (options: XiaohongshuUserProfileOptions, reqConfig?: RequestConfig) =>
+      fetchUserProfile(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchUserNoteList: (options: XiaohongshuUserNotesOptions, reqConfig?: RequestConfig) =>
+      fetchUserNoteList(options, cookie, resolveRequestConfig(reqConfig)),
+    searchNotes: (options: XiaohongshuSearchNotesOptions, reqConfig?: RequestConfig) =>
+      searchNotes(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchEmojiList: (options, reqConfig?: RequestConfig) =>
+      fetchEmojiList(options, cookie, resolveRequestConfig(reqConfig))
   }
 }
 

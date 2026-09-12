@@ -4,9 +4,16 @@
  */
 
 import { RequestConfig } from 'amagi/server'
+import { mergeRequestConfig } from '../../../server/request-config'
 
-import { resolveBoundRequest } from '../shared/request-config'
-import { fetchEmojiList, fetchLiveRoomInfo, fetchUserProfile, fetchUserWorkList, fetchVideoWork, fetchWorkComments } from './api'
+import {
+  fetchEmojiList,
+  fetchLiveRoomInfo,
+  fetchUserProfile,
+  fetchUserWorkList,
+  fetchVideoWork,
+  fetchWorkComments
+} from './api'
 import type { IBoundKuaishouFetcher, IKuaishouFetcher } from './types'
 
 // 导出所有 API 函数
@@ -50,16 +57,19 @@ export type KuaishouFetcher = typeof kuaishouFetcher
  * const strictResult = await fetcher.fetchVideoWork({ photoId: '3x123456789', typeMode: 'strict' })
  * ```
  */
-export function createBoundKuaishouFetcher(cookie: string, requestConfig?: RequestConfig): IBoundKuaishouFetcher {
-  const resolveRequest = (override?: RequestConfig) => resolveBoundRequest(cookie, requestConfig, override)
+export function createBoundKuaishouFetcher (
+  cookie: string,
+  requestConfig?: RequestConfig
+): IBoundKuaishouFetcher {
+  const resolveRequestConfig = (reqConfig?: RequestConfig) => mergeRequestConfig(requestConfig, reqConfig)
 
   return {
-    fetchVideoWork: (options, override) => fetchVideoWork(options, ...resolveRequest(override)),
-    fetchWorkComments: (options, override) => fetchWorkComments(options, ...resolveRequest(override)),
-    fetchUserProfile: (options, override) => fetchUserProfile(options, ...resolveRequest(override)),
-    fetchUserWorkList: (options, override) => fetchUserWorkList(options, ...resolveRequest(override)),
-    fetchLiveRoomInfo: (options, override) => fetchLiveRoomInfo(options, ...resolveRequest(override)),
-    fetchEmojiList: (options, override) => fetchEmojiList(options, ...resolveRequest(override))
+    fetchVideoWork: (options, reqConfig?: RequestConfig) => fetchVideoWork(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchWorkComments: (options, reqConfig?: RequestConfig) => fetchWorkComments(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchUserProfile: (options, reqConfig?: RequestConfig) => fetchUserProfile(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchUserWorkList: (options, reqConfig?: RequestConfig) => fetchUserWorkList(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchLiveRoomInfo: (options, reqConfig?: RequestConfig) => fetchLiveRoomInfo(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchEmojiList: (options, reqConfig?: RequestConfig) => fetchEmojiList(options, cookie, resolveRequestConfig(reqConfig))
   }
 }
 

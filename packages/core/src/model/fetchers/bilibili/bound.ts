@@ -5,14 +5,15 @@
 
 import { RequestConfig } from 'amagi/server'
 import { BilibiliReturnTypeMap } from 'amagi/types/ReturnDataType/Bilibili'
+import { Result } from 'amagi/validation'
 
 import type { BoundMethodOverload, BoundNoParamMethodOverload } from '../shared/overload-types'
-import { resolveBoundRequest } from '../shared/request-config'
+import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
 import { fetchArticleCards, fetchArticleContent, fetchArticleInfo, fetchArticleListInfo } from './article'
 import { checkQrcodeStatus, fetchLoginStatus, requestCaptchaFromVoucher, requestLoginQrcode, validateCaptchaResult } from './auth'
 import { fetchBangumiInfo, fetchBangumiStreamUrl } from './bangumi'
 import { fetchCommentReplies, fetchComments } from './comment'
-import { fetchDynamicDetail } from './dynamic'
+import { fetchDynamicCard, fetchDynamicDetail } from './dynamic'
 import { fetchLiveRoomInfo, fetchLiveRoomInitInfo } from './live'
 import type {
   BilibiliApplyCaptchaOptions,
@@ -33,7 +34,7 @@ import type {
   BilibiliVideoInfoOptions,
   BilibiliVideoStreamOptions
 } from './types'
-import { fetchUploaderTotalViews, fetchUserCard, fetchUserDynamicList, fetchUserLiveStatus, fetchUserSpaceInfo } from './user'
+import { fetchUploaderTotalViews, fetchUserCard, fetchUserDynamicList, fetchUserSpaceInfo } from './user'
 import { convertAvToBv, convertBvToAv, fetchEmojiList } from './utils'
 import { fetchVideoDanmaku, fetchVideoInfo, fetchVideoStreamUrl } from './video'
 
@@ -69,9 +70,6 @@ export interface IBoundBilibiliFetcher {
   /** 获取B站用户动态列表 */
   fetchUserDynamicList: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userDynamicList']>
 
-  /** 按用户 UID 获取B站直播状态 */
-  fetchUserLiveStatus: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userLiveStatus']>
-
   /** 获取B站用户空间详细信息 */
   fetchUserSpaceInfo: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userSpaceInfo']>
 
@@ -82,6 +80,14 @@ export interface IBoundBilibiliFetcher {
 
   /** 获取B站动态详情 */
   fetchDynamicDetail: BoundMethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicDetail']>
+
+  /**
+   * 获取B站动态卡片信息
+   * @deprecated v6.1.3 已废弃，B站官方已于 `2025-08-09` 删除原 `dynamic_svr` 接口。
+   * 调用将返回错误信息
+   * 计划于 v7.0.0 移除。
+   */
+  fetchDynamicCard: BoundMethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicCard']>
 
   // ==================== 番剧相关 ====================
 
@@ -155,53 +161,55 @@ export interface IBoundBilibiliFetcher {
  * const strictResult = await fetcher.fetchVideoInfo({ bvid: 'BV1xx411c7mD', typeMode: 'strict' })
  * ```
  */
-export function createBoundBilibiliFetcher(cookie: string, requestConfig?: RequestConfig): IBoundBilibiliFetcher {
-  const resolveRequest = (override?: RequestConfig) => resolveBoundRequest(cookie, requestConfig, override)
-
+export function createBoundBilibiliFetcher (
+  cookie: string,
+  requestConfig?: RequestConfig
+): IBoundBilibiliFetcher {
   return {
     // 视频
-    fetchVideoInfo: (options, override) => fetchVideoInfo(options, ...resolveRequest(override)),
-    fetchVideoStreamUrl: (options, override) => fetchVideoStreamUrl(options, ...resolveRequest(override)),
-    fetchVideoDanmaku: (options, override) => fetchVideoDanmaku(options, ...resolveRequest(override)),
+    fetchVideoInfo: (options) => fetchVideoInfo(options, cookie, requestConfig),
+    fetchVideoStreamUrl: (options) => fetchVideoStreamUrl(options, cookie, requestConfig),
+    fetchVideoDanmaku: (options) => fetchVideoDanmaku(options, cookie, requestConfig),
 
     // 评论
-    fetchComments: (options, override) => fetchComments(options, ...resolveRequest(override)),
-    fetchCommentReplies: (options, override) => fetchCommentReplies(options, ...resolveRequest(override)),
+    fetchComments: (options) => fetchComments(options, cookie, requestConfig),
+    fetchCommentReplies: (options) => fetchCommentReplies(options, cookie, requestConfig),
 
     // 用户
-    fetchUserCard: (options, override) => fetchUserCard(options, ...resolveRequest(override)),
-    fetchUserDynamicList: (options, override) => fetchUserDynamicList(options, ...resolveRequest(override)),
-    fetchUserLiveStatus: (options, override) => fetchUserLiveStatus(options, ...resolveRequest(override)),
-    fetchUserSpaceInfo: (options, override) => fetchUserSpaceInfo(options, ...resolveRequest(override)),
-    fetchUploaderTotalViews: (options, override) => fetchUploaderTotalViews(options, ...resolveRequest(override)),
+    fetchUserCard: (options) => fetchUserCard(options, cookie, requestConfig),
+    fetchUserDynamicList: (options) => fetchUserDynamicList(options, cookie, requestConfig),
+    fetchUserSpaceInfo: (options) => fetchUserSpaceInfo(options, cookie, requestConfig),
+    fetchUploaderTotalViews: (options) => fetchUploaderTotalViews(options, cookie, requestConfig),
 
     // 动态
-    fetchDynamicDetail: (options, override) => fetchDynamicDetail(options, ...resolveRequest(override)),
+    fetchDynamicDetail: (options) => fetchDynamicDetail(options, cookie, requestConfig),
+    /** @deprecated v6.1.3 已废弃，调用将返回错误信息 */
+    fetchDynamicCard: (options) => fetchDynamicCard(options, cookie, requestConfig),
 
     // 番剧
-    fetchBangumiInfo: (options, override) => fetchBangumiInfo(options, ...resolveRequest(override)),
-    fetchBangumiStreamUrl: (options, override) => fetchBangumiStreamUrl(options, ...resolveRequest(override)),
+    fetchBangumiInfo: (options) => fetchBangumiInfo(options, cookie, requestConfig),
+    fetchBangumiStreamUrl: (options) => fetchBangumiStreamUrl(options, cookie, requestConfig),
 
     // 直播
-    fetchLiveRoomInfo: (options, override) => fetchLiveRoomInfo(options, ...resolveRequest(override)),
-    fetchLiveRoomInitInfo: (options, override) => fetchLiveRoomInitInfo(options, ...resolveRequest(override)),
+    fetchLiveRoomInfo: (options) => fetchLiveRoomInfo(options, cookie, requestConfig),
+    fetchLiveRoomInitInfo: (options) => fetchLiveRoomInitInfo(options, cookie, requestConfig),
 
     // 专栏
-    fetchArticleContent: (options, override) => fetchArticleContent(options, ...resolveRequest(override)),
-    fetchArticleCards: (options, override) => fetchArticleCards(options, ...resolveRequest(override)),
-    fetchArticleInfo: (options, override) => fetchArticleInfo(options, ...resolveRequest(override)),
-    fetchArticleListInfo: (options, override) => fetchArticleListInfo(options, ...resolveRequest(override)),
+    fetchArticleContent: (options) => fetchArticleContent(options, cookie, requestConfig),
+    fetchArticleCards: (options) => fetchArticleCards(options, cookie, requestConfig),
+    fetchArticleInfo: (options) => fetchArticleInfo(options, cookie, requestConfig),
+    fetchArticleListInfo: (options) => fetchArticleListInfo(options, cookie, requestConfig),
 
     // 登录
-    fetchLoginStatus: (options, override) => fetchLoginStatus(options, ...resolveRequest(override)),
-    requestLoginQrcode: (options, override) => requestLoginQrcode(options, ...resolveRequest(override)),
-    checkQrcodeStatus: (options, override) => checkQrcodeStatus(options, ...resolveRequest(override)),
-    requestCaptchaFromVoucher: (options, override) => requestCaptchaFromVoucher(options, ...resolveRequest(override)),
-    validateCaptchaResult: (options, override) => validateCaptchaResult(options, ...resolveRequest(override)),
+    fetchLoginStatus: (options) => fetchLoginStatus(options, cookie, requestConfig),
+    requestLoginQrcode: (options) => requestLoginQrcode(options, cookie, requestConfig),
+    checkQrcodeStatus: (options) => checkQrcodeStatus(options, cookie, requestConfig),
+    requestCaptchaFromVoucher: (options) => requestCaptchaFromVoucher(options, cookie, requestConfig),
+    validateCaptchaResult: (options) => validateCaptchaResult(options, cookie, requestConfig),
 
     // 工具
-    convertAvToBv: (options, override) => convertAvToBv(options, ...resolveRequest(override)),
-    convertBvToAv: (options, override) => convertBvToAv(options, ...resolveRequest(override)),
-    fetchEmojiList: (options, override) => fetchEmojiList(options, ...resolveRequest(override))
+    convertAvToBv: (options) => convertAvToBv(options, cookie, requestConfig),
+    convertBvToAv: (options) => convertBvToAv(options, cookie, requestConfig),
+    fetchEmojiList: (options) => fetchEmojiList(options, cookie, requestConfig)
   }
 }

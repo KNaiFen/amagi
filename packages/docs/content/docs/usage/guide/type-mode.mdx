@@ -3,7 +3,7 @@ title: 类型模式
 description: 了解 amagi 的类型模式系统
 ---
 
-import { Tab, Tabs } from 'fumadocs-ui/components/tabs'
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 
 # 类型模式
 
@@ -19,14 +19,13 @@ amagi 提供了两种类型模式，让你可以在类型安全和灵活性之�
 import amagi from '@ikenxuan/amagi'
 const client = amagi({ cookies: { bilibili: '', douyin: '', kuaishou: '', xiaohongshu: '' } })
 // ---cut---
-const result = await client.bilibili.fetcher.fetchVideoInfo({
-  bvid: 'BV1xx411c7mD'
+const result = await client.bilibili.fetcher.fetchVideoInfo({ 
+  bvid: 'BV1xx411c7mD' 
 })
 
 result.data
 //     ^?
 ```
-
   </Tab>
   <Tab value="strict 模式">
 返回严格类型定义，提供完整的类型提示和编译时检查。
@@ -35,7 +34,7 @@ result.data
 import amagi from '@ikenxuan/amagi'
 const client = amagi({ cookies: { bilibili: '', douyin: '', kuaishou: '', xiaohongshu: '' } })
 // ---cut---
-const result = await client.bilibili.fetcher.fetchVideoInfo({
+const result = await client.bilibili.fetcher.fetchVideoInfo({ 
   bvid: 'BV1xx411c7mD',
   typeMode: 'strict'
 })
@@ -43,7 +42,6 @@ const result = await client.bilibili.fetcher.fetchVideoInfo({
 result.data
 //     ^?
 ```
-
   </Tab>
 </Tabs>
 
@@ -67,7 +65,6 @@ result.data
 类型定义时间：2025-02-02
 
 严格类型基于接口响应定义，随时间推移可能缺少平台新增的字段。如果需要访问新字段，可以使用 loose 模式或进行类型断言。
-
 </Callout>
 
 ## 示例
@@ -78,7 +75,7 @@ result.data
 import amagi from '@ikenxuan/amagi'
 const client = amagi({ cookies: { bilibili: '', douyin: '', kuaishou: '', xiaohongshu: '' } })
 // ---cut---
-const video = await client.bilibili.fetcher.fetchVideoInfo({
+const video = await client.bilibili.fetcher.fetchVideoInfo({ 
   bvid: 'BV1xx411c7mD',
   typeMode: 'strict'
 })
@@ -120,7 +117,7 @@ const videoSearch = await client.douyin.fetcher.searchContent({
 import amagi from '@ikenxuan/amagi'
 const client = amagi({ cookies: { bilibili: '', douyin: '', kuaishou: '', xiaohongshu: '' } })
 // ---cut---
-const result = await client.bilibili.fetcher.fetchVideoInfo({
+const result = await client.bilibili.fetcher.fetchVideoInfo({ 
   bvid: 'BV1xx411c7mD',
   typeMode: 'strict'
 })

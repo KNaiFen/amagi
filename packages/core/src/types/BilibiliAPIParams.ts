@@ -86,14 +86,20 @@ export interface BilibiliMethodOptionsMap {
 
   /** 获取用户相关数据 */
   UserParams: {
-    methodType: 'userCard' | 'userDynamicList' | 'userLiveStatus' | 'uploaderTotalViews' | 'userSpaceInfo'
+    methodType: 'userCard' | 'userDynamicList' | 'uploaderTotalViews' | 'userSpaceInfo'
     /** UP主UID */
     host_mid: number
+    /** 与网页请求一致的时区偏移 */
+    timezone_offset?: number
+    /** 与网页请求一致的位置参数 */
+    web_location?: string
+    /** 与网页请求一致的轻量设备 JSON */
+    deviceReqJson?: string
   }
 
   /** 获取动态数据 */
   DynamicParams: {
-    methodType: 'dynamicDetail'
+    methodType: 'dynamicDetail' | 'dynamicCard'
     /** 动态ID */
     dynamic_id: string
   }
@@ -311,13 +317,13 @@ export type BilibiliMethodOptMap = {
   commentReplies: BilibiliMethodOptionsMap['CommentReplyParams']
   userCard: BilibiliMethodOptionsMap['UserParams']
   userDynamicList: BilibiliMethodOptionsMap['UserParams']
-  userLiveStatus: BilibiliMethodOptionsMap['UserParams']
   userSpaceInfo: BilibiliMethodOptionsMap['UserParams']
   uploaderTotalViews: BilibiliMethodOptionsMap['UserParams']
   emojiList: BilibiliMethodOptionsMap['EmojiParams']
   bangumiInfo: BilibiliMethodOptionsMap['BangumiInfoParams']
   bangumiStream: BilibiliMethodOptionsMap['BangumiStreamParams']
   dynamicDetail: BilibiliMethodOptionsMap['DynamicParams']
+  dynamicCard: BilibiliMethodOptionsMap['DynamicParams']
   liveRoomInfo: BilibiliMethodOptionsMap['LiveRoomParams']
   liveRoomInit: BilibiliMethodOptionsMap['LiveRoomParams']
   loginStatus: BilibiliMethodOptionsMap['LoginBaseInfoParams']

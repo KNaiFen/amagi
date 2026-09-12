@@ -3,13 +3,15 @@ title: MCP Server
 description: 在 AI 工具中访问 Amagi 文档
 ---
 
-import { Callout } from 'fumadocs-ui/components/callout'
+import { Callout } from 'fumadocs-ui/components/callout';
 
 > 让 AI 助手直接访问 Amagi 文档，获得更准确的开发建议
 
 Amagi MCP Server 让 AI 助手能够直接获取 Amagi 文档内容，在 Cursor、Claude、VS Code 等 AI 开发工具中提供更精准的代码建议和问题解答。
 
-<Callout>MCP Server 使用 Streamable HTTP 传输协议，部署在 Vercel 上，无需本地安装任何依赖。</Callout>
+<Callout>
+MCP Server 使用 Streamable HTTP 传输协议，部署在 Vercel 上，无需本地安装任何依赖。
+</Callout>
 
 ## 快速配置
 
@@ -211,11 +213,11 @@ AI 助手会自动调用 MCP Server 获取最新的文档内容来回答你的�
 
 MCP Server 提供以下工具供 AI 助手使用：
 
-| 工具               | 描述                             |
-| ------------------ | -------------------------------- |
-| `list_documents`   | 获取所有可用的 Amagi 文档列表    |
-| `get_document`     | 获取指定文档的完整 Markdown 内容 |
-| `search_documents` | 根据关键词搜索相关文档           |
+| 工具 | 描述 |
+|------|------|
+| `list_documents` | 获取所有可用的 Amagi 文档列表 |
+| `get_document` | 获取指定文档的完整 Markdown 内容 |
+| `search_documents` | 根据关键词搜索相关文档 |
 
 ## 故障排除
 

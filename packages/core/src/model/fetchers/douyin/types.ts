@@ -3,11 +3,12 @@
  * @module fetchers/douyin/types
  */
 
+import { RequestConfig } from 'amagi/server'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
+import { Result } from 'amagi/validation'
 
 import type { MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
-import type { BaseRequestOptions } from '../types'
-import type { DouyinPassportQrcodeStatusOptions, DouyinPassportSendCodeOptions, DouyinPassportValidateCodeOptions } from './auth'
+import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
 
 // ============================================================================
 // 抖音 Options 类型定义
@@ -53,6 +54,12 @@ export interface DouyinUserListOptions extends BaseRequestOptions {
   sec_uid: string
   /** 获取数量，默认 18 */
   number?: number
+  /** 下一页游标，由上一页响应返回 */
+  max_cursor?: string
+  /** 请求游标，由上一页响应返回 */
+  request_item_cursor?: number
+  /** 时间分组列表，由上一页响应返回 */
+  time_list?: string[]
 }
 
 /** 抖音搜索请求参数 */
@@ -103,28 +110,6 @@ export interface DouyinDanmakuOptions extends BaseRequestOptions {
   end_time?: number
   /** 视频总时长 (毫秒)，必填 */
   duration: number
-}
-
-/** 抖音游客用户请求参数 */
-export interface DouyinGuestUserOptions extends BaseRequestOptions {
-  /** 抖音号，如 `ubb_up` */
-  unique_id: string
-}
-
-/** 抖音游客原声请求参数 */
-export interface DouyinGuestMusicOptions extends BaseRequestOptions {
-  /** 原声 ID (mid) */
-  music_id: string
-}
-
-/** 抖音游客原声作品列表请求参数 */
-export interface DouyinGuestMusicListOptions extends BaseRequestOptions {
-  /** 原声 ID (mid) */
-  music_id: string
-  /** 获取数量，默认 10 */
-  number?: number
-  /** 游标，用于翻页 */
-  cursor?: number
 }
 
 /**
@@ -228,32 +213,6 @@ export interface IDouyinFetcher {
   requestLoginQrcode: MethodOverload<DouyinQrcodeOptions, DouyinReturnTypeMap['loginQrcode']>
 
   /**
-   * 申请抖音 passport 扫码登录二维码
-   *
-   * 与 `requestLoginQrcode`（旧的 sso.douyin.com 形态）不同，这一套能走完整的登录流程：
-   * 取码 → 轮询 → 二次验证 → 下发登录 cookie。
-   *
-   * 登录是有会话的：返回的 `cookie` 需要在后续调用中原样传回，因此这几个方法只在
-   * `douyinFetcher` 上提供，不进绑定了固定 cookie 的 `BoundDouyinFetcher`。
-   */
-  requestPassportQrcode: NoParamMethodOverload<DouyinReturnTypeMap['passportQrcode']>
-
-  /**
-   * 查询 passport 扫码登录二维码的状态
-   */
-  checkPassportQrcode: MethodOverload<DouyinPassportQrcodeStatusOptions, DouyinReturnTypeMap['passportQrcodeStatus']>
-
-  /**
-   * 向账号绑定手机发送二次验证短信验证码
-   */
-  sendPassportVerifyCode: MethodOverload<DouyinPassportSendCodeOptions, DouyinReturnTypeMap['passportSendCode']>
-
-  /**
-   * 提交二次验证的短信验证码
-   */
-  validatePassportVerifyCode: MethodOverload<DouyinPassportValidateCodeOptions, DouyinReturnTypeMap['passportValidateCode']>
-
-  /**
    * 获取抖音表情列表
    */
   fetchEmojiList: NoParamMethodOverload<DouyinReturnTypeMap['emojiList']>
@@ -262,26 +221,4 @@ export interface IDouyinFetcher {
    * 获取抖音动态表情列表
    */
   fetchDynamicEmojiList: NoParamMethodOverload<DouyinReturnTypeMap['dynamicEmojiList']>
-
-  // ==================== 免鉴权接口 ====================
-
-  /**
-   * 通过抖音号获取用户信息 (免鉴权)
-   */
-  fetchGuestUserInfo: MethodOverload<DouyinGuestUserOptions, DouyinReturnTypeMap['guestUserInfo']>
-
-  /**
-   * 获取原声本体 (免鉴权)
-   */
-  fetchGuestMusicInfo: MethodOverload<DouyinGuestMusicOptions, DouyinReturnTypeMap['guestMusicInfo']>
-
-  /**
-   * 获取使用某条原声的作品列表 (免鉴权)
-   */
-  fetchGuestMusicAwemeList: MethodOverload<DouyinGuestMusicListOptions, DouyinReturnTypeMap['guestMusicAwemeList']>
-
-  /**
-   * 获取表情资源包元信息 (免鉴权)
-   */
-  fetchEmojiResourceMeta: NoParamMethodOverload<DouyinReturnTypeMap['emojiResourceMeta']>
 }

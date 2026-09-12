@@ -4,11 +4,13 @@
  * 提供抖音各类数据的获取功能，包括视频、评论、用户等
  *
  * 注意：为避免循环依赖，此文件直接从具体模块导入，而不是从平台 index 文件导入
+ * 循环依赖链：DataFetchers → getdata → platform/douyin → DataFetchers
  *
  * @module platform/douyin/getdata
  */
 
-import { emitLogDebug, emitLogWarn, fetchResponse, isNetworkErrorResult } from 'amagi/model'
+import { logger } from 'amagi/model/logger'
+import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
 import { getDouyinDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import { DouyinDataOptionsMap } from 'amagi/types'
@@ -18,8 +20,6 @@ import { AxiosRequestConfig } from 'axios'
 
 import { createDouyinApiUrls } from './API'
 import { douyinSign } from './sign'
-import { extractUifidFromCookie } from './sign/secsdkWebSign'
-import { rememberDouyinWebid, withDouyinWebid } from './webid'
 
 /** 接口 URL 生成器类型定义 */
 type ApiUrlGenerator<T> = (params: T) => string
@@ -61,6 +61,8 @@ const getSignParamName = (signType: SignType = 'a_bogus'): string => {
   }
 }
 
+const hasDouyinMorePages = (value: unknown): boolean => value === 1 || value === true
+
 /**
  * 构建带签名的 URL
  *
@@ -69,7 +71,7 @@ const getSignParamName = (signType: SignType = 'a_bogus'): string => {
  * @param userAgent - 用户代理
  * @returns 带签名的完整 URL
  */
-const buildSignedUrlBase = (url: string, signType: SignType = 'a_bogus', userAgent: string): string => {
+const buildSignedUrl = (url: string, signType: SignType = 'a_bogus', userAgent: string): string => {
   const signature = getSignature(url, signType, userAgent)
   const paramName = getSignParamName(signType)
   return `${url}&${paramName}=${signature}`
@@ -83,7 +85,7 @@ const buildSignedUrlBase = (url: string, signType: SignType = 'a_bogus', userAge
  * @param requestConfig - 外部请求配置（优先级最高）
  * @returns 返回抖音数据
  */
-export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
+export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
   data: DouyinDataOptionsMap[T]['opt'],
   cookie?: string,
   requestConfig?: RequestConfig
@@ -101,27 +103,8 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
   }
 
   const userAgent = baseRequestConfig.headers?.['User-Agent'] as string
-  const douyinApiUrls = createDouyinApiUrls(userAgent)
+  const douyinApiUrls = createDouyinApiUrls(userAgent, cookie)
   const signType = (data as any).signType ?? 'a_bogus'
-  /**
-   * 遮蔽外层的 `buildSignedUrlBase`，让下面所有调用点自动补上 webid 与 secsdk 签名。
-   *
-   * 顺序固定为 webid → a_bogus → secsdk：三者都覆盖 query，颠倒任意一步签名都不成立。
-   * path 不在 SDK 策略表内时 `SecSdk` 原样返回，因此对其余接口是无操作。
-   */
-  const secsdkUifid = extractUifidFromCookie(baseRequestConfig.headers?.Cookie as string | undefined)
-  const buildSignedUrl = (url: string, st: SignType = signType, ua: string = userAgent): string =>
-    douyinSign.SecSdk(buildSignedUrlBase(withDouyinWebid(url, baseRequestConfig.headers?.Cookie as string | undefined), st, ua), {
-      uifid: secsdkUifid,
-      method: baseRequestConfig.method
-    })
-
-  /** iesdouyin v2 游客端点专用：不签名、不带 cookie（带上只会多一层与会话的交叉校验） */
-  const guestConfig = (url: string): AxiosRequestConfig => {
-    const headers = { ...baseRequestConfig.headers } as Record<string, any>
-    delete headers.Cookie
-    return { ...baseRequestConfig, headers, url }
-  }
 
   switch (data.methodType) {
     case 'textWork':
@@ -129,12 +112,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
     case 'videoWork':
     case 'imageAlbumWork':
     case 'slidesWork': {
-      /**
-       * 走 www-hj 边缘 + 视频页自带的两个参数：www.douyin.com 上该接口实测 9/18 被 Argus 拦，
-       * 换成 www-hj 后 18/18 通过。只是降低拦截率而非消除，重试仍需保留。
-       */
       const url = douyinApiUrls.getWorkDetail({ aweme_id: data.aweme_id })
-        .replace('//www.douyin.com', '//www-hj.douyin.com') + '&request_source=600&origin_type=video_page'
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         url: buildSignedUrl(url, signType, userAgent)
@@ -144,12 +122,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
 
     case 'comments': {
       const urlGenerator: ApiUrlGenerator<DouyinDataOptionsMap['comments']['opt']> = (params) => douyinApiUrls.getComments(params)
-      const response = await fetchPaginatedData<
-        any,
-        DouyinDataOptionsMap['comments']['opt'],
-        DouyinReturnTypeMap['comments'],
-        DouyinReturnTypeMap['comments']
-      >({
+      const response = await fetchPaginatedData<any, DouyinDataOptionsMap['comments']['opt'], DouyinReturnTypeMap['comments'], DouyinReturnTypeMap['comments']>({
         type: data.methodType,
         apiUrlGenerator: urlGenerator,
         params: { ...data, cursor: data.cursor ?? 0 },
@@ -158,7 +131,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         signType,
         extractList: (resp) => resp.comments ?? [],
         updateParams: (params, resp) => ({ ...params, cursor: resp.cursor }),
-        hasMore: (resp) => resp.has_more === 1,
+        hasMore: (resp) => hasDouyinMorePages(resp.has_more),
         formatFinalResponse: (resp, list) => ({
           ...resp,
           comments: list,
@@ -169,14 +142,8 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
     }
 
     case 'commentReplies': {
-      const urlGenerator: ApiUrlGenerator<DouyinDataOptionsMap['commentReplies']['opt']> = (params) =>
-        douyinApiUrls.getCommentReplies(params)
-      const response = await fetchPaginatedData<
-        any,
-        DouyinDataOptionsMap['commentReplies']['opt'],
-        DouyinReturnTypeMap['commentReplies'],
-        DouyinReturnTypeMap['commentReplies']
-      >({
+      const urlGenerator: ApiUrlGenerator<DouyinDataOptionsMap['commentReplies']['opt']> = (params) => douyinApiUrls.getCommentReplies(params)
+      const response = await fetchPaginatedData<any, DouyinDataOptionsMap['commentReplies']['opt'], DouyinReturnTypeMap['commentReplies'], DouyinReturnTypeMap['commentReplies']>({
         type: data.methodType,
         apiUrlGenerator: urlGenerator,
         params: { ...data, cursor: data.cursor ?? 0 },
@@ -185,7 +152,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         signType: 'x_bogus',
         extractList: (resp) => resp.comments ?? [],
         updateParams: (params, resp) => ({ ...params, cursor: resp.cursor }),
-        hasMore: (resp) => resp.has_more === 1,
+        hasMore: (resp) => hasDouyinMorePages(resp.has_more),
         formatFinalResponse: (resp, list) => ({
           ...resp,
           comments: list,
@@ -201,9 +168,9 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         ...baseRequestConfig,
         headers: {
           ...baseRequestConfig.headers,
-          ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+          ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
             Referer: `https://www.douyin.com/user/${data.sec_uid}`
-          })
+          }
         }
       }
       const result = await GlobalGetData(data.methodType, {
@@ -223,7 +190,8 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
     }
 
     case 'userVideoList': {
-      const urlGenerator: ApiUrlGenerator<DouyinDataOptionsMap['userVideoList']['opt']> = (params) => douyinApiUrls.getUserVideoList(params)
+      const urlGenerator: ApiUrlGenerator<DouyinDataOptionsMap['userVideoList']['opt']> = (params) =>
+        douyinApiUrls.getUserVideoList(params)
       const response = await fetchPaginatedData({
         type: data.methodType,
         apiUrlGenerator: urlGenerator,
@@ -233,18 +201,20 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
           ...baseRequestConfig,
           headers: {
             ...baseRequestConfig.headers,
-            ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+            ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
               Referer: `https://www.douyin.com/user/${data.sec_uid}`
-            })
+            }
           }
         },
         signType,
         extractList: (resp) => resp.aweme_list ?? [],
         updateParams: (params, resp) => ({
           ...params,
-          max_cursor: resp.max_cursor?.toString() ?? '0'
+          max_cursor: resp.max_cursor?.toString() ?? '0',
+          request_item_cursor: resp.request_item_cursor,
+          time_list: Array.isArray(resp.time_list) ? resp.time_list : params.time_list
         }),
-        hasMore: (resp) => resp.has_more === 1,
+        hasMore: (resp) => hasDouyinMorePages(resp.has_more),
         formatFinalResponse: (resp, list) => ({
           ...resp,
           aweme_list: list
@@ -265,18 +235,20 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
           ...baseRequestConfig,
           headers: {
             ...baseRequestConfig.headers,
-            ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+            ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
               Referer: `https://www.douyin.com/user/${data.sec_uid}`
-            })
+            }
           }
         },
         signType,
         extractList: (resp) => resp.aweme_list ?? [],
         updateParams: (params, resp) => ({
           ...params,
-          max_cursor: resp.max_cursor?.toString() ?? '0'
+          max_cursor: resp.max_cursor?.toString() ?? '0',
+          request_item_cursor: resp.request_item_cursor,
+          time_list: Array.isArray(resp.time_list) ? resp.time_list : params.time_list
         }),
-        hasMore: (resp) => resp.has_more === 1,
+        hasMore: (resp) => hasDouyinMorePages(resp.has_more),
         formatFinalResponse: (resp, list) => ({
           ...resp,
           aweme_list: list
@@ -297,18 +269,20 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
           ...baseRequestConfig,
           headers: {
             ...baseRequestConfig.headers,
-            ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+            ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
               Referer: `https://www.douyin.com/user/${data.sec_uid}`
-            })
+            }
           }
         },
         signType,
         extractList: (resp) => resp.aweme_list ?? [],
         updateParams: (params, resp) => ({
           ...params,
-          max_cursor: resp.max_cursor?.toString() ?? '0'
+          max_cursor: resp.max_cursor?.toString() ?? '0',
+          request_item_cursor: resp.request_item_cursor,
+          time_list: Array.isArray(resp.time_list) ? resp.time_list : params.time_list
         }),
-        hasMore: (resp) => resp.has_more === true,
+        hasMore: (resp) => hasDouyinMorePages(resp.has_more),
         formatFinalResponse: (resp, list) => ({
           ...resp,
           aweme_list: list
@@ -323,9 +297,9 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         ...baseRequestConfig,
         headers: {
           ...baseRequestConfig.headers,
-          ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+          ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
             Referer: `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}`
-          })
+          }
         }
       }
       const result = await GlobalGetData(data.methodType, {
@@ -337,20 +311,19 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
 
     case 'search': {
       const searchType = data.type ?? 'general'
-      const refererUrl =
-        searchType === 'user'
-          ? `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}?type=user`
-          : searchType === 'video'
-            ? `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}?type=video`
-            : `https://www.douyin.com/root/search/${encodeURIComponent(String(data.query))}`
+      const refererUrl = searchType === 'user'
+        ? `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}?type=user`
+        : searchType === 'video'
+          ? `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}?type=video`
+          : `https://www.douyin.com/root/search/${encodeURIComponent(String(data.query))}`
 
       const customConfig = {
         ...baseRequestConfig,
         headers: {
           ...baseRequestConfig.headers,
-          ...((!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
+          ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
             referer: refererUrl
-          })
+          }
         }
       }
 
@@ -371,7 +344,9 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         signType: null,
         processRawResponse: (raw) => {
           if (!isUserSearch && !isVideoSearch) {
-            const chunks: any[] = typeof raw === 'string' ? parseDouyinMultiJson(raw) : [raw]
+            const chunks: any[] = typeof raw === 'string'
+              ? parseDouyinMultiJson(raw)
+              : [raw]
             const responses = filterSearchResponses(chunks)
 
             if (responses.length === 0) return raw
@@ -428,7 +403,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
           if (isInvalidResponse) {
             const desc = `抖音${typeStr}搜索返回无有效数据，疑似触发反爬机制，你的抖音Cookie可能已经失效！`
             const warningMessage = `
-            获取响应数据失败！原因：${typeStr}搜索返回无有效数据，疑似触发反爬机制
+            获取响应数据失败！原因：${logger.yellow(`${typeStr}搜索返回无有效数据，疑似触发反爬机制`)}
             请求类型：「${data.methodType}」
             搜索关键词：「${data.query}」
             请求URL：${url}
@@ -448,12 +423,12 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
           if (!list || list.length === 0) {
             const desc = `抖音${typeStr}搜索接口第一次请求就返回空数组，可能该关键词无搜索结果或触发风控限制，你的抖音Cookie可能已经失效！`
             const warningMessage = `
-            获取响应数据失败！原因：${typeStr}搜索接口第一次请求就返回空数组，你的抖音Cookie可能已经失效！
+            获取响应数据失败！原因：${logger.yellow(`${typeStr}搜索接口第一次请求就返回空数组，你的抖音Cookie可能已经失效！`)}
             请求类型：「${data.methodType}」
             搜索关键词：「${data.query}」
             请求URL：${url}
             `
-            emitLogWarn(warningMessage)
+            logger.warn(warningMessage)
             return {
               data: raw,
               amagiError: {
@@ -492,37 +467,6 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
       })
       return result
     }
-
-    case 'guestUserInfo':
-      return await GlobalGetData(data.methodType, guestConfig(
-        douyinApiUrls.getGuestUserInfo({ unique_id: data.unique_id })
-      ))
-
-    case 'guestMusicInfo':
-      return await GlobalGetData(data.methodType, guestConfig(
-        douyinApiUrls.getGuestMusicInfo({ music_id: data.music_id })
-      ))
-
-    case 'guestMusicAwemeList':
-      return await GlobalGetData(data.methodType, guestConfig(
-        douyinApiUrls.getGuestMusicAwemeList({
-          music_id: data.music_id,
-          number: data.number,
-          cursor: data.cursor
-        })
-      ))
-
-    case 'emojiResourceMeta':
-      /** App 的资源包接口：免鉴权，但要 Android UA，且不能带 douyin.com 那套默认头 */
-      return await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        headers: {
-          Accept: 'application/json, text/plain, */*',
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-S908E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
-        },
-        timeout: 15000,
-        url: douyinApiUrls.getEmojiResourceMeta()
-      })
 
     case 'liveRoomInfo': {
       let url = douyinApiUrls.getLiveRoomInfo({ room_id: data.room_id, web_rid: data.web_rid })
@@ -574,7 +518,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         return result
       }
 
-      const segments: Array<{ start: number; end: number }> = []
+      const segments: Array<{ start: number, end: number }> = []
       let currentStart = startTime
 
       while (currentStart < endTime) {
@@ -583,7 +527,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         currentStart = currentEnd
       }
 
-      emitLogDebug(`弹幕数据需要分${segments.length}段获取，总时长：${totalDuration}ms`)
+      logger.debug(`弹幕数据需要分${segments.length}段获取，总时长：${totalDuration}ms`)
 
       const segmentPromises = segments.map(async (segment, index) => {
         const url = douyinApiUrls.getDanmakuList({
@@ -599,10 +543,10 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
             url: buildSignedUrl(url, signType, userAgent)
           })
 
-          emitLogDebug(`弹幕第${index + 1}段获取成功 (${segment.start}ms-${segment.end}ms)`)
+          logger.debug(`弹幕第${index + 1}段获取成功 (${segment.start}ms-${segment.end}ms)`)
           return segmentData
         } catch (error) {
-          emitLogDebug(`弹幕第${index + 1}段获取失败 (${segment.start}ms-${segment.end}ms):`, error)
+          logger.debug(`弹幕第${index + 1}段获取失败 (${segment.start}ms-${segment.end}ms):`, error)
           return null
         }
       })
@@ -638,7 +582,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         log_pb: finalLogPb
       }
 
-      emitLogDebug(`弹幕数据合并完成，共获取${mergedDanmakuList.length}条弹幕`)
+      logger.debug(`弹幕数据合并完成，共获取${mergedDanmakuList.length}条弹幕`)
       return finalDanmakuData
     }
 
@@ -652,7 +596,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap>(
         })
         return resp
       }
-      emitLogWarn(`未知的抖音数据接口：「${(data as any).methodType}」`)
+      logger.warn(`未知的抖音数据接口：「${logger.red((data as any).methodType)}」`)
       return null
     }
   }
@@ -696,7 +640,9 @@ interface PaginationConfig<T, P, R, RawResp = any> {
 /**
  * 通用的分页请求函数
  */
-const fetchPaginatedData = async <T, P, R, RawResp = any>(config: PaginationConfig<T, P, R, RawResp>): Promise<R> => {
+const fetchPaginatedData = async <T, P, R, RawResp = any> (
+  config: PaginationConfig<T, P, R, RawResp>
+): Promise<R> => {
   const {
     type,
     apiUrlGenerator,
@@ -717,12 +663,6 @@ const fetchPaginatedData = async <T, P, R, RawResp = any>(config: PaginationConf
   let lastResponse: any = {}
   let isFirstRequest = true
   const userAgent = requestConfig.headers?.['User-Agent'] as string
-
-  /** 分页接口同样在 SDK 的 webSign 策略表里，此处在 `DouyinData` 之外，需要自己再套一层 */
-  const cookie = requestConfig.headers?.Cookie as string | undefined
-  const secsdkUifid = extractUifidFromCookie(cookie)
-  const buildSignedUrl = (url: string, st: SignType, ua: string): string =>
-    douyinSign.SecSdk(buildSignedUrlBase(withDouyinWebid(url, cookie), st, ua), { uifid: secsdkUifid, method: requestConfig.method })
 
   const targetNumber = Number((params as any).number ?? maxPageSize)
 
@@ -783,71 +723,30 @@ const fetchPaginatedData = async <T, P, R, RawResp = any>(config: PaginationConf
 const GlobalGetData = async (type: string, config: AxiosRequestConfig): Promise<any | ErrorDetail> => {
   let warningMessage = ''
   try {
-    const response = await fetchResponse<any>(config)
+    const result = await fetchData(config)
 
-    if (isNetworkErrorResult(response)) {
-      const networkError = new Error(response.error.amagiError.errorDescription)
+    if (isNetworkErrorResult(result)) {
+      const networkError = new Error(result.error.amagiError.errorDescription)
       Object.assign(networkError, {
-        code: response.error.code,
+        code: result.error.code,
         data: null,
-        amagiError: { ...response.error.amagiError, requestType: type }
+        amagiError: { ...result.error.amagiError, requestType: type }
       })
       throw networkError
     }
 
-    /** 抖音在每个响应头里回本次会话的 webid，顺手缓存，下次请求就能带上 */
-    rememberDouyinWebid(config.headers as Record<string, any> | undefined, response.headers as Record<string, any>)
-
-    const result = response.data
-
-    /**
-     * 纯文本 body 说明被风控拦了，不是数据。
-     *
-     * 判据不能只看「是不是字符串」：综合搜索的 `general/search/stream/` 本来就回
-     * 「十六进制长度行 + JSON」的分块流，由下游 `parseDouyinMultiJson` 解析。
-     * 所以只有命中 Argus 关键字、或者整段里连一个 JSON 对象都没有时才算失败。
-     */
-    if (typeof result === 'string' && result.trim() !== '') {
-      const snippet = result.trim().slice(0, 200)
-      const isArgus = /ArgusSecurityPlugin|Blocked by/i.test(snippet)
-      if (isArgus || !result.includes('{"')) {
-        const ErrA: ErrorDetail = {
-          errorDescription: isArgus ? `抖音风控拦截（Argus）：${snippet}` : `接口返回了非 JSON 内容：${snippet}`,
-          requestType: type ?? '未知请求类型',
-          requestUrl: config.url!
-        }
-        warningMessage = `
-      获取响应数据失败！原因：${ErrA.errorDescription}
-      请求类型：「${type}」
-      请求URL：${config.url}
-      `
-        emitLogWarn(warningMessage)
-        const argusError = new Error(ErrA.errorDescription)
-        Object.assign(argusError, {
-          code: isArgus ? 'ARGUS_BLOCKED' : 'NON_JSON_RESPONSE',
-          data: null,
-          amagiError: ErrA,
-          argusBody: snippet
-        })
-        throw argusError
-      }
-    }
-
     if (!result || result === '') {
-      const emptyReason =
-        '接口返回内容为空，可能的原因：①请求的设备类参数与 cookie 会话不匹配（多为 webid，抖音会静默返回 0 字节）；'
-        + '②目标数据本身不公开（例如对方隐藏了「喜欢」列表）；③抖音ck已失效'
       const Err: ErrorDetail = {
-        errorDescription: `获取响应数据失败！${emptyReason}`,
+        errorDescription: '获取响应数据失败！接口返回内容为空，你的抖音ck可能已经失效！',
         requestType: type ?? '未知请求类型',
         requestUrl: config.url!
       }
       warningMessage = `
-      获取响应数据失败！原因：${emptyReason}
+      获取响应数据失败！原因：${logger.yellow('接口返回内容为空，你的抖音ck可能已经失效！')}
       请求类型：「${type}」
       请求URL：${config.url}
       `
-      emitLogWarn(warningMessage)
+      logger.warn(warningMessage)
       const cookieError = new Error(Err.errorDescription)
       Object.assign(cookieError, {
         code: douoyinAPIErrorCode.COOKIE,
@@ -865,11 +764,11 @@ const GlobalGetData = async (type: string, config: AxiosRequestConfig): Promise<
         requestUrl: config.url!
       }
       warningMessage = `
-      获取响应数据失败！原因：${filterReason}
+      获取响应数据失败！原因：${logger.yellow(filterReason)}
       请求类型：「${type}」
       请求URL：${config.url}
       `
-      emitLogWarn(warningMessage)
+      logger.warn(warningMessage)
       const filterError = new Error(Err.errorDescription)
       Object.assign(filterError, {
         code: douoyinAPIErrorCode.FILTER,
@@ -922,12 +821,17 @@ const parseDouyinMultiJson = (raw: string): any[] => {
   for (const block of blocks) {
     try {
       parsed.push(JSON.parse(block))
-    } catch {}
+    } catch { }
   }
   return parsed
 }
 
 /** 只保留包含 cursor/has_more/data 的合法搜索响应 */
 const filterSearchResponses = (objs: any[]): any[] => {
-  return objs.filter((o) => o && typeof o.cursor === 'number' && typeof o.has_more === 'number' && Array.isArray(o.data))
+  return objs.filter(o =>
+    o &&
+    typeof o.cursor === 'number' &&
+    typeof o.has_more === 'number' &&
+    Array.isArray(o.data)
+  )
 }

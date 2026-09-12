@@ -4,14 +4,19 @@
  * 提供 B站各类数据的获取功能，包括视频、评论、用户、番剧等
  *
  * 注意：为避免循环依赖，此文件直接从具体模块导入，而不是从平台 index 文件导入
+ * 循环依赖链：DataFetchers → getdata → platform/bilibili → DataFetchers
  *
  * @module platform/bilibili/getdata
  */
 
-import { emitLogError, emitLogInfo, emitLogWarn, fetchData, getHeadersAndData, isNetworkErrorResult } from 'amagi/model'
+import { logger } from 'amagi/model/logger'
+import { fetchData, getHeadersAndData, isNetworkErrorResult } from 'amagi/model/networks'
 import { getBilibiliDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
-import { BilibiliDataOptionsMap, BiliCheckQrcode } from 'amagi/types'
+import {
+  BilibiliDataOptionsMap,
+  BiliCheckQrcode
+} from 'amagi/types'
 import { amagiAPIErrorCode, bilibiliAPIErrorCode, ErrorDetail } from 'amagi/types/NetworksConfigType'
 import { AxiosRequestConfig } from 'axios'
 
@@ -29,7 +34,7 @@ import { wbi_sign } from './sign/wbi'
  * @param requestConfig - 外部请求配置（优先级最高）
  * @returns 返回B站数据
  */
-export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
+export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
   data: BilibiliDataOptionsMap[T]['opt'],
   cookie?: string,
   requestConfig?: RequestConfig
@@ -72,7 +77,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
       })
 
       if (checkStatusRes.data === null) {
-        emitLogError('评论区未开放')
+        logger.error('评论区未开放')
         return {
           code: 404,
           message: '评论区未开放',
@@ -114,7 +119,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
         requestCount++
 
         if (isEnd || currentComments.length === 0 || !nextPaginationStr) {
-          emitLogInfo('已到达评论末尾或无更多评论')
+          logger.info('已到达评论末尾或无更多评论')
           break
         }
       }
@@ -123,7 +128,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
         ...tmpresp,
         data: {
           ...tmpresp.data,
-          replies: Array.from(new Map(fetchedComments.map((item) => [item.rpid, item])).values()).slice(0, Number(data.number ?? 20))
+          replies: Array.from(new Map(fetchedComments.map(item => [item.rpid, item])).values()).slice(0, Number(data.number ?? 20))
         }
       }
       return finalResponse
@@ -148,7 +153,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
       if (!id) {
         return false
       }
-      const idType = id ? (id.startsWith('ep') ? 'ep_id' : 'season_id') : 'ep_id'
+      const idType = id ? id.startsWith('ep') ? 'ep_id' : 'season_id' : 'ep_id'
       const newId = idType === 'ep_id' ? id.replace('ep', '') : id.replace('ss', '')
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
@@ -168,19 +173,31 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
     }
 
     case 'userDynamicList': {
-      const { host_mid } = data
-      const hasExternalReferer = requestConfig?.headers && ('referer' in requestConfig.headers || 'Referer' in requestConfig.headers)
+      const {
+        host_mid,
+        timezone_offset,
+        web_location,
+        deviceReqJson
+      } = data
+      const hasExternalReferer = requestConfig?.headers &&
+        ('referer' in requestConfig.headers || 'Referer' in requestConfig.headers)
+      const dynamicListUrl = bilibiliApiUrls.getUserDynamicList({
+        host_mid,
+        timezone_offset,
+        web_location,
+        deviceReqJson
+      })
 
       const customHeaders = {
         ...baseRequestConfig.headers,
         Origin: 'https://space.bilibili.com',
         ...(!hasExternalReferer && { Referer: `https://space.bilibili.com/${host_mid}/dynamic` })
       }
-      const wbiSignQuery = await wbi_sign(bilibiliApiUrls.getUserDynamicList({ host_mid }), baseRequestConfig.headers?.cookie)
+      const wbiSignQuery = await wbi_sign(dynamicListUrl, baseRequestConfig.headers?.cookie)
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         headers: customHeaders,
-        url: bilibiliApiUrls.getUserDynamicList({ host_mid }) + wbiSignQuery
+        url: dynamicListUrl + wbiSignQuery
       })
       return result
     }
@@ -201,19 +218,20 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
       return result
     }
 
+    case 'dynamicCard': {
+      return {
+        code: -404,
+        message: '接口已停用：B站官方已于 `2025-08-09` 删除 dynamic_svr 接口，fetchDynamicCard 方法已废弃，调用讲返回错误信息',
+        ttl: 1,
+        data: null
+      }
+    }
+
     case 'userCard': {
       const { host_mid } = data
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         url: bilibiliApiUrls.getUserCard({ host_mid })
-      })
-      return result
-    }
-
-    case 'userLiveStatus': {
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getUserLiveStatus({ host_mid: data.host_mid })
       })
       return result
     }
@@ -271,8 +289,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
         }
 
         if (result.data.code !== 0) {
-          const errorMessage =
-            bilibiliErrorCodeMap[String(result.data.code) as keyof typeof bilibiliErrorCodeMap] || result.data.message || '未知错误'
+          const errorMessage = bilibiliErrorCodeMap[String(result.data.code) as keyof typeof bilibiliErrorCodeMap] || result.data.message || '未知错误'
           const Err: ErrorDetail = {
             errorDescription: `获取响应数据失败！原因：${errorMessage}！`,
             requestType: data.methodType,
@@ -445,7 +462,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap>(
     }
 
     default:
-      emitLogWarn(`未知的B站数据接口：「${(data as any).methodType}」`)
+      logger.warn(`未知的B站数据接口：「${logger.red((data as any).methodType)}」`)
       return null
   }
 }
@@ -483,11 +500,11 @@ const GlobalGetData = async (type: string, options: AxiosRequestConfig, retryCou
       }
 
       warningMessage = `
-      获取响应数据失败！原因：接口返回内容为空，你的B站ck可能已经失效！
+      获取响应数据失败！原因：${logger.yellow('接口返回内容为空，你的B站ck可能已经失效！')}
       请求类型：「${type}」
       请求URL：${options.url}
       `
-      emitLogWarn(warningMessage)
+      logger.warn(warningMessage)
       const riskError = new Error(Err.errorDescription)
       Object.assign(riskError, {
         code: bilibiliAPIErrorCode.RISK_CONTROL_FAILED,
@@ -497,18 +514,22 @@ const GlobalGetData = async (type: string, options: AxiosRequestConfig, retryCou
       throw riskError
     }
 
-    const payload = 'data' in result ? result.data : 'result' in result ? result.result : undefined
+    const payload = 'data' in result
+      ? result.data
+      : ('result' in result ? result.result : undefined)
     const hasPayload = payload !== null && payload !== undefined
-    const isEmptyObjectPayload = typeof payload === 'object' && !Array.isArray(payload) && Object.keys(payload).length === 0
+    const isEmptyObjectPayload = typeof payload === 'object' &&
+      !Array.isArray(payload) &&
+      Object.keys(payload).length === 0
 
-    if (result.code !== 0 || !hasPayload || isEmptyObjectPayload) {
+    if (result.code !== 0 || (!hasPayload || isEmptyObjectPayload)) {
       // 如果是-412错误且未超过重试次数，则自动重试
       if (result.code === -412 && retryCount < MAX_RETRIES) {
         return await GlobalGetData(type, options, retryCount + 1)
       }
 
       const errorMessage =
-        bilibiliErrorCodeMap[result.code as keyof typeof bilibiliErrorCodeMap] ||
+        (bilibiliErrorCodeMap[result.code as keyof typeof bilibiliErrorCodeMap]) ||
         (isEmptyObjectPayload && '请求成功但无返回内容') ||
         (result.message ?? '未知错误')
       const Err: ErrorDetail = {
@@ -518,12 +539,12 @@ const GlobalGetData = async (type: string, options: AxiosRequestConfig, retryCou
         responseCode: result.code
       }
       warningMessage = `
-      获取响应数据失败！原因：${errorMessage}
+      获取响应数据失败！原因：${logger.yellow(errorMessage)}
       错误代码：${result.code}
       请求类型：「${type}」
       请求URL：${options.url}
       `
-      emitLogWarn(warningMessage)
+      logger.warn(warningMessage)
       const apiError = new Error(Err.errorDescription)
       Object.assign(apiError, {
         code: result.code,

@@ -1,7 +1,0 @@
-{
-  "editor.codeActionsOnSave": {
-    "source.fixAll.oxc": "explicit"
-  },
-  "oxc.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact"],
-  "js/ts.autoClosingTags.enabled": false
-}

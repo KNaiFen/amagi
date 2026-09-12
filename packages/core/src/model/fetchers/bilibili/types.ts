@@ -3,10 +3,12 @@
  * @module fetchers/bilibili/types
  */
 
+import { RequestConfig } from 'amagi/server'
 import { BilibiliReturnTypeMap } from 'amagi/types/ReturnDataType/Bilibili'
+import { Result } from 'amagi/validation'
 
-import type { MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
-import type { BaseRequestOptions } from '../types'
+import type { BoundMethodOverload, MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
+import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
 
 // ============================================================================
 // B站 Options 类型定义
@@ -56,6 +58,12 @@ export interface BilibiliCommentRepliesOptions extends BaseRequestOptions {
 export interface BilibiliUserOptions extends BaseRequestOptions {
   /** 用户 UID (纯数字)，如 `438881796` */
   host_mid: number
+  /** 与网页请求一致的时区偏移 */
+  timezone_offset?: number
+  /** 与网页请求一致的位置参数 */
+  web_location?: string
+  /** 与网页请求一致的轻量设备 JSON */
+  deviceReqJson?: string
 }
 
 /** B站动态请求参数 */
@@ -193,11 +201,6 @@ export interface IBilibiliFetcher {
   fetchUserDynamicList: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userDynamicList']>
 
   /**
-   * 按用户 UID 获取B站直播状态
-   */
-  fetchUserLiveStatus: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userLiveStatus']>
-
-  /**
    * 获取B站用户空间详细信息
    */
   fetchUserSpaceInfo: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userSpaceInfo']>
@@ -213,6 +216,14 @@ export interface IBilibiliFetcher {
    * 获取B站动态详情
    */
   fetchDynamicDetail: MethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicDetail']>
+
+  /**
+   * 获取B站动态卡片信息
+   * @deprecated v6.1.3 已废弃，B站官方已于 `2025-08-09` 删除原 `dynamic_svr` 接口。
+   * 调用将返回错误信息
+   * 计划于 v7.0.0 移除。
+   */
+  fetchDynamicCard: MethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicCard']>
 
   // ==================== 番剧相关 ====================
 

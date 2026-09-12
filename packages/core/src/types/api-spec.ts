@@ -15,7 +15,12 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
 /**
  * API 端点定义
  */
-export interface ApiEndpoint<TParams = unknown, TResponse = unknown, TQuery = unknown, TBody = unknown> {
+export interface ApiEndpoint<
+  TParams = unknown,
+  TResponse = unknown,
+  TQuery = unknown,
+  TBody = unknown
+> {
   /** 端点路径 */
   path: string
   /** HTTP 方法 */
@@ -73,13 +78,12 @@ export const DouyinMethodMapping = {
 } as const
 
 /** 英文方法名 -> 中文方法名 反向映射 */
-export const DouyinMethodReverseMapping = Object.fromEntries(Object.entries(DouyinMethodMapping).map(([k, v]) => [v, k])) as Record<
-  string,
-  string
->
+export const DouyinMethodReverseMapping = Object.fromEntries(
+  Object.entries(DouyinMethodMapping).map(([k, v]) => [v, k])
+) as Record<string, string>
 
 export type DouyinMethodKey = keyof typeof DouyinMethodMapping
-export type DouyinMethodValue = (typeof DouyinMethodMapping)[DouyinMethodKey]
+export type DouyinMethodValue = typeof DouyinMethodMapping[DouyinMethodKey]
 
 // ============================================================================
 // Bilibili API 方法映射 (中文 -> 英文 fetcher 方法名)
@@ -98,12 +102,12 @@ export const BilibiliMethodMapping = {
   // 用户相关
   用户主页数据: 'fetchUserCard',
   用户主页动态列表数据: 'fetchUserDynamicList',
-  用户直播状态: 'fetchUserLiveStatus',
   用户空间详细信息: 'fetchUserSpaceInfo',
   获取UP主总播放量: 'fetchUploaderTotalViews',
 
   // 动态相关
   动态详情数据: 'fetchDynamicDetail',
+  动态卡片数据: 'fetchDynamicCard',
 
   // 番剧相关
   番剧基本信息数据: 'fetchBangumiInfo',
@@ -135,13 +139,12 @@ export const BilibiliMethodMapping = {
 } as const
 
 /** 英文方法名 -> 中文方法名 反向映射 */
-export const BilibiliMethodReverseMapping = Object.fromEntries(Object.entries(BilibiliMethodMapping).map(([k, v]) => [v, k])) as Record<
-  string,
-  string
->
+export const BilibiliMethodReverseMapping = Object.fromEntries(
+  Object.entries(BilibiliMethodMapping).map(([k, v]) => [v, k])
+) as Record<string, string>
 
 export type BilibiliMethodKey = keyof typeof BilibiliMethodMapping
-export type BilibiliMethodValue = (typeof BilibiliMethodMapping)[BilibiliMethodKey]
+export type BilibiliMethodValue = typeof BilibiliMethodMapping[BilibiliMethodKey]
 
 // ============================================================================
 // Kuaishou API 方法映射 (中文 -> 英文 fetcher 方法名)
@@ -157,13 +160,12 @@ export const KuaishouMethodMapping = {
 } as const
 
 /** 英文方法名 -> 中文方法名 反向映射 */
-export const KuaishouMethodReverseMapping = Object.fromEntries(Object.entries(KuaishouMethodMapping).map(([k, v]) => [v, k])) as Record<
-  string,
-  string
->
+export const KuaishouMethodReverseMapping = Object.fromEntries(
+  Object.entries(KuaishouMethodMapping).map(([k, v]) => [v, k])
+) as Record<string, string>
 
 export type KuaishouMethodKey = keyof typeof KuaishouMethodMapping
-export type KuaishouMethodValue = (typeof KuaishouMethodMapping)[KuaishouMethodKey]
+export type KuaishouMethodValue = typeof KuaishouMethodMapping[KuaishouMethodKey]
 
 // ============================================================================
 // Xiaohongshu API 方法映射 (中文 -> 英文 fetcher 方法名)
@@ -185,7 +187,7 @@ export const XiaohongshuMethodReverseMapping = Object.fromEntries(
 ) as Record<string, string>
 
 export type XiaohongshuMethodKey = keyof typeof XiaohongshuMethodMapping
-export type XiaohongshuMethodValue = (typeof XiaohongshuMethodMapping)[XiaohongshuMethodKey]
+export type XiaohongshuMethodValue = typeof XiaohongshuMethodMapping[XiaohongshuMethodKey]
 
 // ============================================================================
 // HTTP API 路由定义 (RESTful 风格，参数通过查询字符串传递)
@@ -255,12 +257,12 @@ export const BilibiliApiRoutes = {
   // 用户相关
   userCard: '/user',
   userDynamicList: '/user/dynamics',
-  userLiveStatus: '/user/live-status',
   userSpaceInfo: '/user/space',
   uploaderTotalViews: '/user/total-views',
 
   // 动态相关
   dynamicDetail: '/dynamic',
+  dynamicCard: '/dynamic/card',
 
   // 番剧相关
   bangumiInfo: '/bangumi',
@@ -325,7 +327,10 @@ export const XiaohongshuApiRoutes = {
 /**
  * 根据中文方法名获取英文 fetcher 方法名
  */
-export function getEnglishMethodName<T extends Platform>(platform: T, chineseMethod: string): string | undefined {
+export function getEnglishMethodName<T extends Platform> (
+  platform: T,
+  chineseMethod: string
+): string | undefined {
   const mappings = {
     douyin: DouyinMethodMapping,
     bilibili: BilibiliMethodMapping,
@@ -339,7 +344,10 @@ export function getEnglishMethodName<T extends Platform>(platform: T, chineseMet
 /**
  * 根据英文 fetcher 方法名获取中文方法名
  */
-export function getChineseMethodName<T extends Platform>(platform: T, englishMethod: string): string | undefined {
+export function getChineseMethodName<T extends Platform> (
+  platform: T,
+  englishMethod: string
+): string | undefined {
   const mappings = {
     douyin: DouyinMethodReverseMapping,
     bilibili: BilibiliMethodReverseMapping,
@@ -353,7 +361,10 @@ export function getChineseMethodName<T extends Platform>(platform: T, englishMet
 /**
  * 根据 methodType 获取 HTTP API 路由路径
  */
-export function getApiRoute<T extends Platform>(platform: T, methodType: string): string | undefined {
+export function getApiRoute<T extends Platform> (
+  platform: T,
+  methodType: string
+): string | undefined {
   const routes = {
     douyin: DouyinApiRoutes,
     bilibili: BilibiliApiRoutes,
@@ -367,7 +378,10 @@ export function getApiRoute<T extends Platform>(platform: T, methodType: string)
 /**
  * 检查是否为英文 fetcher 方法名
  */
-export function isEnglishMethodName<T extends Platform>(platform: T, method: string): boolean {
+export function isEnglishMethodName<T extends Platform> (
+  platform: T,
+  method: string
+): boolean {
   const mappings = {
     douyin: DouyinMethodReverseMapping,
     bilibili: BilibiliMethodReverseMapping,
@@ -381,7 +395,10 @@ export function isEnglishMethodName<T extends Platform>(platform: T, method: str
 /**
  * 检查是否为中文方法名
  */
-export function isChineseMethodName<T extends Platform>(platform: T, method: string): boolean {
+export function isChineseMethodName<T extends Platform> (
+  platform: T,
+  method: string
+): boolean {
   const mappings = {
     douyin: DouyinMethodMapping,
     bilibili: BilibiliMethodMapping,

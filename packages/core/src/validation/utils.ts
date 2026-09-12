@@ -1,5 +1,7 @@
 import zod from 'zod'
 
+import type { OneNote_V0 } from '../types/ReturnDataType/Xiaohongshu/OneNote/OneNote_V0'
+
 /**
  * 智能数字转换器 - 自动处理字符串到数字的转换并提供自定义错误信息
  * @param errorMessage - 自定义错误信息
@@ -7,16 +9,14 @@ import zod from 'zod'
  * @param isInteger - 是否要求整数（可选，默认为false）
  * @returns Zod数字验证器
  */
-export function smartNumber(errorMessage: string, minValue?: number, isInteger?: boolean): zod.ZodCoercedNumber<unknown>
-export function smartNumber(errorMessage: string, minValue: number = 1, isInteger: boolean = false): zod.ZodCoercedNumber<unknown> {
+export function smartNumber (errorMessage: string, minValue?: number, isInteger?: boolean): zod.ZodCoercedNumber<unknown>
+export function smartNumber (errorMessage: string, minValue: number = 1, isInteger: boolean = false): zod.ZodCoercedNumber<unknown> {
   if (isInteger) {
-    return zod.coerce
-      .number({ error: errorMessage })
+    return zod.coerce.number({ error: errorMessage })
       .int({ error: `${errorMessage.replace('不能为空', '')}必须是整数，不能包含小数` })
       .min(minValue, { error: `${errorMessage.replace('不能为空', '')}必须大于等于${minValue}` })
   } else {
-    return zod.coerce
-      .number({ error: errorMessage })
+    return zod.coerce.number({ error: errorMessage })
       .min(minValue, { error: `${errorMessage.replace('不能为空', '')}必须大于等于${minValue}` })
   }
 }
@@ -40,28 +40,126 @@ export const smartPositiveInteger = (errorMessage: string): zod.ZodCoercedNumber
   return smartNumber(errorMessage, 1, true)
 }
 
+const extractInitialStateFromHtml = (html: string) => {
+  const match = html.match(/<script>\s*window\.__INITIAL_STATE__=(.+?)<\/script>/s)
+  if (!match?.[1]) {
+    return null
+  }
+
+  try {
+    const jsonStr = match[1].replace(/:undefined/g, ':null')
+    return JSON.parse(jsonStr)
+  } catch (error) {
+    console.error('解析 __INITIAL_STATE__ 失败:', error)
+    return null
+  }
+}
+
+const camelToSnakeCase = (value: string): string => {
+  if (value.includes('_')) return value
+  return value.replace(/([A-Z])/g, '_$1').toLowerCase()
+}
+
+const normalizeXiaohongshuStateValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(item => normalizeXiaohongshuStateValue(item))
+  }
+
+  if (!value || typeof value !== 'object') {
+    return value
+  }
+
+  const entries = Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+    camelToSnakeCase(key),
+    normalizeXiaohongshuStateValue(item)
+  ])
+
+  return Object.fromEntries(entries)
+}
+
+type XiaohongshuNoteCard = NonNullable<OneNote_V0['data']['items'][number]['note_card']>
+
+const resolveXiaohongshuHtmlNote = (
+  state: any,
+  noteId?: string,
+  fallbackXsecToken?: string
+): { noteCard: XiaohongshuNoteCard, resolvedNoteId: string } | null => {
+  const noteDetailMap = state?.note?.noteDetailMap
+  if (!noteDetailMap || typeof noteDetailMap !== 'object') {
+    return null
+  }
+
+  const resolvedNoteId = (() => {
+    if (noteId && noteDetailMap[noteId]) return noteId
+    const currentNoteId = state?.note?.currentNoteId
+    if (currentNoteId && noteDetailMap[currentNoteId]) return currentNoteId
+    return Object.keys(noteDetailMap)[0]
+  })()
+
+  if (!resolvedNoteId) {
+    return null
+  }
+
+  const rawNote = noteDetailMap[resolvedNoteId]?.note
+  if (!rawNote || typeof rawNote !== 'object') {
+    return null
+  }
+
+  const noteCard = normalizeXiaohongshuStateValue(rawNote) as XiaohongshuNoteCard
+  noteCard.note_id ||= resolvedNoteId
+  noteCard.xsec_token ||= fallbackXsecToken
+
+  return {
+    noteCard,
+    resolvedNoteId
+  }
+}
+
 /**
  * 从页面HTML中提取用户信息
  * @param html - 包含用户页面HTML的字符串
  * @returns 提取到的用户信息对象或null
  */
 export const extractCreatorInfoFromHtml = (html: string) => {
-  // 匹配包含初始化状态的script标签
-  const match = html.match(/<script>window\.__INITIAL_STATE__=(.+)<\/script>/m)
-  if (!match) {
+  const info = extractInitialStateFromHtml(html)
+  return info?.user?.userPageData ?? null
+}
+
+/**
+ * 从小红书笔记详情页 HTML 中提取兼容 API 的笔记详情结构
+ * @param html - 笔记详情页 HTML
+ * @param noteId - 目标笔记 ID（可选）
+ * @param fallbackXsecToken - 当页面状态未提供 xsec_token 时使用的回退 token
+ * @returns 兼容 OneNote_V0 的详情结构或 null
+ */
+export const extractXiaohongshuNoteDetailFromHtml = (
+  html: string,
+  noteId?: string,
+  fallbackXsecToken?: string
+): OneNote_V0 | null => {
+  const state = extractInitialStateFromHtml(html)
+  if (!state) {
     return null
   }
 
-  try {
-    // 替换undefined为null并解析JSON
-    const jsonStr = match[1].replace(/:undefined/g, ':null')
-    const info = JSON.parse(jsonStr)
-
-    // 提取并返回用户页面数据
-    return info?.user?.userPageData ?? null
-  } catch (error) {
-    // 处理JSON解析错误
-    console.error('解析用户信息失败:', error)
+  const resolved = resolveXiaohongshuHtmlNote(state, noteId, fallbackXsecToken)
+  if (!resolved) {
     return null
+  }
+
+  return {
+    code: 0,
+    success: true,
+    msg: 'success',
+    data: {
+      current_time: Number(state?.global?.serverTime ?? Date.now()),
+      cursor_score: '',
+      items: [
+        {
+          id: resolved.resolvedNoteId,
+          note_card: resolved.noteCard
+        }
+      ]
+    }
   }
 }

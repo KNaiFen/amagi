@@ -24,12 +24,7 @@ export const DouyinCommentParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Comm
   methodType: zod.literal('comments', { error: '方法类型必须是"comments"' }),
   aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
   number: smartPositiveInteger('评论数量必须是正整数').optional().default(50),
-  cursor: zod.coerce
-    .number({ error: '游标必须是数字' })
-    .int({ error: '游标必须是整数' })
-    .min(0, { error: '游标不能小于0' })
-    .default(0)
-    .optional()
+  cursor: zod.coerce.number({ error: '游标必须是数字' }).int({ error: '游标必须是整数' }).min(0, { error: '游标不能小于0' }).default(0).optional()
 })
 
 /** 热点词参数验证 */
@@ -46,12 +41,9 @@ export const DouyinSearchParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Searc
     error: '方法类型必须是"search"'
   }),
   query: zod.string({ error: '搜索词必须是字符串' }).min(1, { error: '搜索词不能为空' }),
-  type: zod
-    .enum(['general', 'user', 'video'], {
-      error: '搜索类型必须是"general"、"user"或"video"'
-    })
-    .optional()
-    .default('general'),
+  type: zod.enum(['general', 'user', 'video'], {
+    error: '搜索类型必须是"general"、"user"或"video"'
+  }).optional().default('general'),
   number: smartPositiveInteger('搜索数量必须是正整数').optional().default(10),
   search_id: zod.string({ error: '搜索ID必须是字符串' }).optional()
 })
@@ -62,12 +54,7 @@ export const DouyinCommentReplyParamsSchema: zod.ZodType<DouyinMethodOptionsMap[
   aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
   comment_id: zod.string({ error: '评论ID必须是字符串' }).min(1, { error: '评论ID不能为空' }),
   number: smartPositiveInteger('评论数量必须是正整数').optional().default(5),
-  cursor: zod.coerce
-    .number({ error: '游标必须是数字' })
-    .int({ error: '游标必须是整数' })
-    .min(0, { error: '游标不能小于0' })
-    .default(0)
-    .optional()
+  cursor: zod.coerce.number({ error: '游标必须是数字' }).int({ error: '游标必须是整数' }).min(0, { error: '游标不能小于0' }).default(0).optional()
 })
 
 /** 用户参数验证 */
@@ -85,7 +72,9 @@ export const DouyinUserListParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Use
   }),
   sec_uid: zod.string({ error: '用户ID必须是字符串' }).min(1, { error: '用户ID不能为空' }),
   number: smartPositiveInteger('获取数量必须是正整数').optional().default(18),
-  max_cursor: zod.string({ error: '游标必须是字符串' }).optional()
+  max_cursor: zod.string({ error: '游标必须是字符串' }).optional(),
+  request_item_cursor: zod.coerce.number({ error: '请求游标必须是数字' }).int({ error: '请求游标必须是整数' }).min(0, { error: '请求游标不能小于0' }).optional(),
+  time_list: zod.array(zod.string({ error: '时间分组必须是字符串' }), { error: '时间分组必须是字符串数组' }).optional()
 })
 
 /** 音乐参数验证 */
@@ -118,76 +107,35 @@ export const DouyinEmojiProParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Emo
 })
 
 /** 弹幕参数验证 */
-export const DouyinDanmakuParamsSchema: zod.ZodType<DouyinMethodOptionsMap['DanmakuParams']> = zod
-  .object({
-    methodType: zod.literal('danmakuList', { error: '方法类型必须是"danmakuList"' }),
-    aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
-    start_time: zod.coerce
-      .number({ error: '开始时间必须是数字' })
-      .int({ error: '开始时间必须是整数' })
-      .min(0, { error: '开始时间不能小于0' })
-      .optional(),
-    end_time: zod.coerce
-      .number({ error: '结束时间必须是数字' })
-      .int({ error: '结束时间必须是整数' })
-      .min(0, { error: '结束时间不能小于0' })
-      .optional(),
-    duration: zod.coerce.number({ error: '视频时长必须是数字' }).int({ error: '视频时长必须是整数' }).min(0, { error: '视频时长不能小于0' })
-  })
-  .refine(
-    (data) => {
-      if (data.end_time !== undefined) {
-        return data.end_time <= data.duration
-      }
-      return true
-    },
-    {
-      error: '获取弹幕区间的结束时间不能超过视频总时长',
-      path: ['end_time']
+export const DouyinDanmakuParamsSchema: zod.ZodType<DouyinMethodOptionsMap['DanmakuParams']> = zod.object({
+  methodType: zod.literal('danmakuList', { error: '方法类型必须是"danmakuList"' }),
+  aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
+  start_time: zod.coerce.number({ error: '开始时间必须是数字' }).int({ error: '开始时间必须是整数' }).min(0, { error: '开始时间不能小于0' }).optional(),
+  end_time: zod.coerce.number({ error: '结束时间必须是数字' }).int({ error: '结束时间必须是整数' }).min(0, { error: '结束时间不能小于0' }).optional(),
+  duration: zod.coerce.number({ error: '视频时长必须是数字' }).int({ error: '视频时长必须是整数' }).min(0, { error: '视频时长不能小于0' })
+}).refine(
+  (data) => {
+    if (data.end_time !== undefined) {
+      return data.end_time <= data.duration
     }
-  )
-  .refine(
-    (data) => {
-      if (data.start_time !== undefined && data.end_time !== undefined) {
-        return data.start_time < data.end_time
-      }
-      return true
-    },
-    {
-      error: '获取弹幕区间的开始时间必须小于结束时间',
-      path: ['start_time']
+    return true
+  },
+  {
+    error: '获取弹幕区间的结束时间不能超过视频总时长',
+    path: ['end_time']
+  }
+).refine(
+  (data) => {
+    if (data.start_time !== undefined && data.end_time !== undefined) {
+      return data.start_time < data.end_time
     }
-  )
-
-/** 游客用户参数验证 */
-export const DouyinGuestUserParamsSchema: zod.ZodType<DouyinMethodOptionsMap['GuestUserParams']> = zod.object({
-  methodType: zod.literal('guestUserInfo', { error: '方法类型必须是"guestUserInfo"' }),
-  unique_id: zod.string({ error: '抖音号必须是字符串' }).min(1, { error: '抖音号不能为空' })
-})
-
-/** 游客原声参数验证 */
-export const DouyinGuestMusicParamsSchema: zod.ZodType<DouyinMethodOptionsMap['GuestMusicParams']> = zod.object({
-  methodType: zod.literal('guestMusicInfo', { error: '方法类型必须是"guestMusicInfo"' }),
-  music_id: zod.string({ error: '音乐ID必须是字符串' }).min(1, { error: '音乐ID不能为空' })
-})
-
-/** 游客原声作品列表参数验证 */
-export const DouyinGuestMusicListParamsSchema: zod.ZodType<DouyinMethodOptionsMap['GuestMusicListParams']> = zod.object({
-  methodType: zod.literal('guestMusicAwemeList', { error: '方法类型必须是"guestMusicAwemeList"' }),
-  music_id: zod.string({ error: '音乐ID必须是字符串' }).min(1, { error: '音乐ID不能为空' }),
-  number: smartPositiveInteger('作品数量必须是正整数').optional().default(10),
-  cursor: zod.coerce
-    .number({ error: '游标必须是数字' })
-    .int({ error: '游标必须是整数' })
-    .min(0, { error: '游标不能小于0' })
-    .default(0)
-    .optional()
-})
-
-/** 表情资源包参数验证（该接口不接受任何参数） */
-export const DouyinEmojiResourceParamsSchema: zod.ZodType<DouyinMethodOptionsMap['EmojiResourceParams']> = zod.object({
-  methodType: zod.literal('emojiResourceMeta', { error: '方法类型必须是"emojiResourceMeta"' })
-})
+    return true
+  },
+  {
+    error: '获取弹幕区间的开始时间必须小于结束时间',
+    path: ['start_time']
+  }
+)
 
 /** 抖音参数验证模式映射 */
 export const DouyinValidationSchemas = {
@@ -209,11 +157,7 @@ export const DouyinValidationSchemas = {
   emojiList: DouyinEmojiListParamsSchema,
   dynamicEmojiList: DouyinEmojiProParamsSchema,
   commentReplies: DouyinCommentReplyParamsSchema,
-  danmakuList: DouyinDanmakuParamsSchema,
-  guestUserInfo: DouyinGuestUserParamsSchema,
-  guestMusicInfo: DouyinGuestMusicParamsSchema,
-  guestMusicAwemeList: DouyinGuestMusicListParamsSchema,
-  emojiResourceMeta: DouyinEmojiResourceParamsSchema
+  danmakuList: DouyinDanmakuParamsSchema
 } as const
 
 /** 抖音方法路由映射 */
@@ -236,11 +180,7 @@ export const DouyinMethodRoutes = {
   dynamicEmojiList: '/fetch_emoji_pro_list',
   liveRoomInfo: '/fetch_user_live_videos',
   danmakuList: '/fetch_work_danmaku',
-  loginQrcode: '/fetch_login_qrcode',
-  guestUserInfo: '/fetch_guest_user_info',
-  guestMusicInfo: '/fetch_guest_music_info',
-  guestMusicAwemeList: '/fetch_guest_music_aweme_list',
-  emojiResourceMeta: '/fetch_emoji_resource_meta'
+  loginQrcode: '/fetch_login_qrcode'
 } as const
 
 /** 抖音方法类型 */

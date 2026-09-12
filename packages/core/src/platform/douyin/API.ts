@@ -53,11 +53,21 @@ const buildQueryString = (params: Record<string, any>): string => {
 
 const fp = douyinSign.VerifyFpManager()
 
-/** iesdouyin v2 游客接口前缀：不需要 cookie、不需要签名 */
-const GUEST_BASE = 'https://www.iesdouyin.com/web/api/v2'
+const getCookieValue = (cookie: string | undefined, name: string): string | undefined => {
+  if (!cookie) return undefined
 
-/** 表情资源包元信息，走 App 接口，同样免鉴权（需要 Android UA，见 getdata.ts） */
-const EMOJI_RESOURCE_URL = 'https://api.amemv.com/aweme/v1/im/resources/emoji/?device_platform=android&version_name=17.4.0'
+  const match = cookie
+    .split(';')
+    .map(item => item.trim())
+    .find(item => item.startsWith(`${name}=`))
+
+  if (!match) return undefined
+  return decodeURIComponent(match.slice(name.length + 1))
+}
+
+const isNumericId = (value: string | undefined): value is string => {
+  return typeof value === 'string' && /^\d{15,25}$/.test(value)
+}
 
 /**
  * 抖音 API URL 构建类
@@ -66,14 +76,27 @@ const EMOJI_RESOURCE_URL = 'https://api.amemv.com/aweme/v1/im/resources/emoji/?d
  */
 class DouyinAPI {
   browserVersion: string
+  private readonly webId?: string
+  private readonly verifyFp?: string
+  private readonly msToken?: string
+  private readonly uifid?: string
 
   /**
    * 构造函数
    *
    * @param userAgent - 用户代理字符串，用于提取浏览器版本信息
+   * @param cookie - 用户 Cookie，用于提取游客浏览器身份参数
    */
-  constructor(userAgent?: string) {
+  constructor (userAgent?: string, cookie?: string) {
     this.browserVersion = extractBrowserVersion(userAgent)
+    const cookieWebId = getCookieValue(cookie, '__kkk_guest_douyin_web_id')
+    const cookieVerifyFp = getCookieValue(cookie, '__kkk_guest_douyin_verify_fp') ?? getCookieValue(cookie, 's_v_web_id')
+    const cookieMsToken = getCookieValue(cookie, 'msToken')
+
+    this.webId = isNumericId(cookieWebId) ? cookieWebId : undefined
+    this.verifyFp = cookieVerifyFp
+    this.msToken = cookieMsToken
+    this.uifid = getCookieValue(cookie, 'UIFID_TEMP')
   }
 
   /**
@@ -81,7 +104,7 @@ class DouyinAPI {
    *
    * @returns 通用基础参数对象
    */
-  getBaseParams(): Record<string, any> {
+  getBaseParams (): Record<string, any> {
     return {
       device_platform: 'webapp',
       aid: '6383',
@@ -97,36 +120,55 @@ class DouyinAPI {
       engine_version: this.browserVersion,
       os_name: 'Windows',
       os_version: '10',
-      cpu_core_num: '16',
-      device_memory: '8',
+      cpu_core_num: '2',
+      device_memory: '4',
       platform: 'PC',
       downlink: '10',
       effective_type: '4g',
-      msToken: douyinSign.Mstoken(184),
-      verifyFp: fp,
-      fp
+      msToken: this.msToken ?? douyinSign.Mstoken(184),
+      verifyFp: this.verifyFp ?? fp,
+      fp: this.verifyFp ?? fp
+    }
+  }
+
+  private getWebId (fallback?: string): string | undefined {
+    return this.webId ?? fallback
+  }
+
+  private getUserEndpointBaseParams (): Record<string, any> {
+    return {
+      ...this.getBaseParams(),
+      msToken: ''
     }
   }
 
   /** 获取视频或图集数据 */
-  getWorkDetail(data: DouyinMethodOptionsWithoutMethodType['parseWork']): string {
+  getWorkDetail (data: DouyinMethodOptionsWithoutMethodType['parseWork']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/aweme/detail/'
+    const webId = this.getWebId()
     const params = {
       ...this.getBaseParams(),
       aweme_id: data.aweme_id,
+      request_source: '600',
+      origin_type: 'video_page',
       update_version_code: '170400',
+      pc_libra_divert: 'Windows',
+      support_h265: '0',
+      support_dash: '0',
       version_code: '190500',
       version_name: '19.5.0',
-      screen_width: '2328',
-      screen_height: '1310',
-      round_trip_time: '150'
-
+      screen_width: '1280',
+      screen_height: '960',
+      round_trip_time: '200',
+      ...(webId && { webid: webId }),
+      ...(this.uifid && { uifid: this.uifid }),
+      timestamp: Math.floor(Date.now() / 1000)
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取评论数据 */
-  getComments(data: DouyinMethodOptionsWithoutMethodType['comments']): string {
+  getComments (data: DouyinMethodOptionsWithoutMethodType['comments']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/comment/list/'
     const params = {
       ...this.getBaseParams(),
@@ -148,7 +190,7 @@ class DouyinAPI {
   }
 
   /** 获取二级评论数据 */
-  getCommentReplies(data: DouyinMethodOptionsWithoutMethodType['commentReplies']): string {
+  getCommentReplies (data: DouyinMethodOptionsWithoutMethodType['commentReplies']): string {
     const baseUrl = 'https://www-hj.douyin.com/aweme/v1/web/comment/list/reply/'
     const params = {
       device_platform: 'webapp',
@@ -185,6 +227,7 @@ class DouyinAPI {
       downlink: '10',
       effective_type: '4g',
       round_trip_time: '50',
+      webid: '7487210762873685515',
       verifyFp: fp,
       fp
     }
@@ -192,7 +235,7 @@ class DouyinAPI {
   }
 
   /** 获取动图数据 */
-  getSlidesInfo(data: DouyinMethodOptionsWithoutMethodType['parseWork']): string {
+  getSlidesInfo (data: DouyinMethodOptionsWithoutMethodType['parseWork']): string {
     const baseUrl = 'https://www.iesdouyin.com/web/api/v2/aweme/slidesinfo/'
     const params = {
       reflow_source: 'reflow_page',
@@ -208,48 +251,20 @@ class DouyinAPI {
   }
 
   /** 获取表情数据 */
-  getEmojiList(): string {
-    const baseUrl = 'https://www.douyin.com/aweme/v1/web/emoji/list'
-    const params = {
-      ...this.getBaseParams(),
-      /** 缺少该参数只会返回常规表情（214 个），带上才含限时、联名、节日表情（371 个） */
-      need_all: 'true'
-    }
-    return `${baseUrl}?${buildQueryString(params)}`
-  }
-
-  /** 抖音号（unique_id）转用户信息，唯一免签名的 sec_uid 获取途径 */
-  getGuestUserInfo(data: DouyinMethodOptionsWithoutMethodType['guestUserInfo']): string {
-    return `${GUEST_BASE}/user/info/?${buildQueryString({ unique_id: data.unique_id })}`
-  }
-
-  /** 获取原声本体，响应中没有 play_url，mp3 需从源作品上取 */
-  getGuestMusicInfo(data: DouyinMethodOptionsWithoutMethodType['guestMusicInfo']): string {
-    return `${GUEST_BASE}/music/info/?${buildQueryString({ music_id: data.music_id })}`
-  }
-
-  /** 获取使用某原声的作品列表，每条的 music 字段被抖音裁空，只能取 aweme_id */
-  getGuestMusicAwemeList(data: DouyinMethodOptionsWithoutMethodType['guestMusicAwemeList']): string {
-    const params = {
-      music_id: data.music_id,
-      count: data.number ?? 10,
-      cursor: data.cursor ?? 0
-    }
-    return `${GUEST_BASE}/music/list/aweme/?${buildQueryString(params)}`
-  }
-
-  /** 获取表情资源包元信息 `{ id, md5, resource_url, update_time }`，md5 同时是版本号 */
-  getEmojiResourceMeta(): string {
-    return EMOJI_RESOURCE_URL
+  getEmojiList (): string {
+    return 'https://www.douyin.com/aweme/v1/web/emoji/list'
   }
 
   /** 获取用户主页视频数据 */
-  getUserVideoList(data: DouyinMethodOptionsWithoutMethodType['userVideoList']): string {
+  getUserVideoList (data: DouyinMethodOptionsWithoutMethodType['userVideoList']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/aweme/post/'
     const params = {
-      ...this.getBaseParams(),
+      ...this.getUserEndpointBaseParams(),
       sec_user_id: data.sec_uid,
       max_cursor: data.max_cursor ?? '0',
+      ...(typeof data.request_item_cursor === 'number' ? { request_item_cursor: data.request_item_cursor } : {}),
+      ...(Array.isArray(data.time_list) && data.time_list.length > 0 ? { time_list: data.time_list.join(',') } : {}),
+      from_user_page: '1',
       locate_query: 'false',
       show_live_replay_strategy: '1',
       need_time_list: '1',
@@ -258,21 +273,28 @@ class DouyinAPI {
       cut_version: '1',
       count: data.number ?? 18,
       publish_video_strategy_type: '2',
-      version_code: '170400',
-      version_name: '17.4.0',
-      screen_width: '1552',
-      screen_height: '970',
-      round_trip_time: '50'
-
+      update_version_code: '170400',
+      pc_client_type: '1',
+      pc_libra_divert: 'Windows',
+      support_h265: '0',
+      support_dash: '1',
+      ...(this.uifid && { uifid: this.uifid }),
+      timestamp: Math.floor(Date.now() / 1000),
+      version_code: '290100',
+      version_name: '29.1.0',
+      screen_width: '1536',
+      screen_height: '864',
+      round_trip_time: '200',
+      webid: this.getWebId('7338423850134226495')
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取用户喜欢列表数据 */
-  getUserFavoriteList(data: DouyinMethodOptionsWithoutMethodType['userFavoriteList']): string {
+  getUserFavoriteList (data: DouyinMethodOptionsWithoutMethodType['userFavoriteList']): string {
     const baseUrl = 'https://www-hj.douyin.com/aweme/v1/web/aweme/favorite/'
     const params = {
-      ...this.getBaseParams(),
+      ...this.getUserEndpointBaseParams(),
       sec_user_id: data.sec_uid,
       max_cursor: data.max_cursor ?? '0',
       min_cursor: '0',
@@ -288,15 +310,16 @@ class DouyinAPI {
       version_name: '17.4.0',
       screen_width: '2328',
       screen_height: '1310',
-      round_trip_time: '0'
-
+      round_trip_time: '0',
+      webid: this.getWebId('7487210762873685515')
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取用户推荐列表数据 */
-  getUserRecommendList(data: DouyinMethodOptionsWithoutMethodType['userRecommendList']): string {
+  getUserRecommendList (data: DouyinMethodOptionsWithoutMethodType['userRecommendList']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/familiar/recommend/feed/'
+    const baseParams = this.getUserEndpointBaseParams()
     const params = {
       device_platform: '',
       aid: '6383',
@@ -320,7 +343,7 @@ class DouyinAPI {
       screen_height: '1310',
       browser_language: 'zh-CN',
       browser_platform: 'Win32',
-      browser_name: 'Edge',
+      browser_name: 'Chrome',
       browser_version: this.browserVersion,
       browser_online: 'true',
       engine_name: 'Blink',
@@ -332,18 +355,19 @@ class DouyinAPI {
       downlink: '10',
       effective_type: '4g',
       round_trip_time: '50',
-      msToken: douyinSign.Mstoken(184),
-      verifyFp: fp,
-      fp
+      webid: this.getWebId('7487210762873685515'),
+      msToken: baseParams.msToken,
+      verifyFp: baseParams.verifyFp,
+      fp: baseParams.fp
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取用户主页信息 */
-  getUserProfile(data: DouyinMethodOptionsWithoutMethodType['userProfile']): string {
+  getUserProfile (data: DouyinMethodOptionsWithoutMethodType['userProfile']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/user/profile/other/'
     const params = {
-      ...this.getBaseParams(),
+      ...this.getUserEndpointBaseParams(),
       publish_video_strategy_type: '2',
       source: 'channel_pc_web',
       sec_user_id: data.sec_uid,
@@ -352,14 +376,14 @@ class DouyinAPI {
       version_name: '17.4.0',
       screen_width: '1552',
       screen_height: '970',
-      round_trip_time: '0'
-
+      round_trip_time: '0',
+      webid: this.getWebId('7327957959955580467')
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取热点词数据 */
-  getSuggestWords(data: DouyinMethodOptionsWithoutMethodType['suggestWords']): string {
+  getSuggestWords (data: DouyinMethodOptionsWithoutMethodType['suggestWords']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/api/suggest_words/'
     const params = {
       ...this.getBaseParams(),
@@ -370,14 +394,14 @@ class DouyinAPI {
       version_name: '17.4.0',
       screen_width: '1552',
       screen_height: '970',
-      round_trip_time: '50'
-
+      round_trip_time: '50',
+      webid: '7327957959955580467'
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
   /** 获取搜索数据 */
-  search(data: DouyinMethodOptionsWithoutMethodType['search']): string {
+  search (data: DouyinMethodOptionsWithoutMethodType['search']): string {
     const searchType = data.type ?? 'general'
     const { verifyFp, fp, ...baseParamsWithoutFp } = this.getBaseParams()
 
@@ -405,6 +429,7 @@ class DouyinAPI {
         support_h265: '1',
         version_code: '170400',
         version_name: '17.4.0',
+        webid: '7521399115230610959',
         ...(data.search_id && { search_id: data.search_id })
       }
       return `${baseUrl}?${buildQueryString(params)}`
@@ -433,6 +458,7 @@ class DouyinAPI {
         support_h265: '1',
         version_code: '170400',
         version_name: '17.4.0',
+        webid: '7521399115230610959',
         ...(data.search_id && { search_id: data.search_id })
       }
       return `${baseUrl}?${buildQueryString(params)}`
@@ -459,15 +485,15 @@ class DouyinAPI {
         support_dash: '1',
         support_h265: '1',
         version_code: '190600',
-        version_name: '19.6.0'
-
+        version_name: '19.6.0',
+        webid: '7521399115230610959'
       }
       return `${baseUrl}?${buildQueryString(params)}`
     }
   }
 
   /** 获取互动表情数据 */
-  getDynamicEmojiList(): string {
+  getDynamicEmojiList (): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/im/strategy/config'
     const params = {
       device_platform: 'webapp',
@@ -475,8 +501,7 @@ class DouyinAPI {
       channel: 'channel_pc_web',
       publish_video_strategy_type: '2',
       app_id: '1128',
-      /** 原始 JSON 字符串，buildQueryString 会编码一次；预先编码过会变成 %2522，接口回「参数不合法」 */
-      scenes: '["interactive_resources"]',
+      scenes: '[%22interactive_resources%22]',
       pc_client_type: '1',
       version_code: '170400',
       version_name: '17.4.0',
@@ -498,6 +523,7 @@ class DouyinAPI {
       downlink: '1.5',
       effective_type: '4g',
       round_trip_time: '350',
+      webid: '7347329698282833447',
       msToken: douyinSign.Mstoken(116),
       verifyFp: fp,
       fp
@@ -506,7 +532,7 @@ class DouyinAPI {
   }
 
   /** 获取背景音乐数据 */
-  getMusicInfo(data: DouyinMethodOptionsWithoutMethodType['musicInfo']): string {
+  getMusicInfo (data: DouyinMethodOptionsWithoutMethodType['musicInfo']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/music/detail/'
     const params = {
       device_platform: 'webapp',
@@ -535,6 +561,7 @@ class DouyinAPI {
       downlink: '1.5',
       effective_type: '4g',
       round_trip_time: '350',
+      webid: '7347329698282833447',
       msToken: douyinSign.Mstoken(116),
       verifyFp: fp,
       fp
@@ -543,7 +570,7 @@ class DouyinAPI {
   }
 
   /** 获取直播间信息 */
-  getLiveRoomInfo(data: DouyinMethodOptionsWithoutMethodType['liveRoomInfo']): string {
+  getLiveRoomInfo (data: DouyinMethodOptionsWithoutMethodType['liveRoomInfo']): string {
     const baseUrl = 'https://live.douyin.com/webcast/room/web/enter/'
     const params = {
       aid: '6383',
@@ -573,7 +600,7 @@ class DouyinAPI {
   }
 
   /** 申请登录二维码 */
-  getLoginQrcode(data: DouyinMethodOptionsWithoutMethodType['loginQrcode']): string {
+  getLoginQrcode (data: DouyinMethodOptionsWithoutMethodType['loginQrcode']): string {
     const baseUrl = 'https://sso.douyin.com/get_qrcode/'
     const params = {
       verifyFp: data.verify_fp,
@@ -583,7 +610,7 @@ class DouyinAPI {
   }
 
   /** 获取弹幕数据 */
-  getDanmakuList(data: DouyinMethodOptionsWithoutMethodType['danmakuList']): string {
+  getDanmakuList (data: DouyinMethodOptionsWithoutMethodType['danmakuList']): string {
     const baseUrl = 'https://www-hj.douyin.com/aweme/v1/web/danmaku/get_v2/'
     const params = {
       ...this.getBaseParams(),
@@ -608,6 +635,7 @@ class DouyinAPI {
       engine_version: '140.0.0.0',
       downlink: '1.55',
       round_trip_time: '200',
+      webid: '7487210762873685515',
       msToken: douyinSign.Mstoken(116),
       verifyFp: fp,
       fp
@@ -622,8 +650,8 @@ class DouyinAPI {
  * @param userAgent - 用户代理字符串
  * @returns DouyinAPI 实例
  */
-export const createDouyinApiUrls = (userAgent?: string) => {
-  return new DouyinAPI(userAgent)
+export const createDouyinApiUrls = (userAgent?: string, cookie?: string) => {
+  return new DouyinAPI(userAgent, cookie)
 }
 
 /** 默认的 DouyinAPI 实例（使用默认浏览器版本 125.0.0.0） */

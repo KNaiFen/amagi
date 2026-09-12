@@ -51,6 +51,10 @@ export interface DouyinMethodOptionsMap {
     number?: number
     /** 游标，用于获取下一页，不用填。 */
     max_cursor?: string
+    /** 请求游标，由上一页响应返回。 */
+    request_item_cursor?: number
+    /** 时间分组列表，由上一页响应返回。 */
+    time_list?: string[]
   }
 
   /** 获取作品数据 */
@@ -179,42 +183,6 @@ export interface DouyinMethodOptionsMap {
     /** 合辑ID */
     aweme_id: string
   }
-
-  /** 获取游客用户信息（iesdouyin v2，免鉴权） */
-  GuestUserParams: {
-    methodType: 'guestUserInfo'
-    /** 抖音号 */
-    unique_id: string
-  }
-
-  /** 获取游客原声信息（iesdouyin v2，免鉴权） */
-  GuestMusicParams: {
-    methodType: 'guestMusicInfo'
-    /** 原声ID */
-    music_id: string
-  }
-
-  /** 获取使用某原声的作品列表（iesdouyin v2，免鉴权） */
-  GuestMusicListParams: {
-    methodType: 'guestMusicAwemeList'
-    /** 原声ID */
-    music_id: string
-    /**
-     * 获取的数量
-     * @defaultValue 10
-     */
-    number?: number
-    /**
-     * 游标，用于获取下一页
-     * @defaultValue 0
-     */
-    cursor?: number
-  }
-
-  /** 获取表情资源包元信息（App 接口，免鉴权） */
-  EmojiResourceParams: {
-    methodType: 'emojiResourceMeta'
-  }
 }
 
 /**
@@ -242,8 +210,4 @@ export type DouyinMethodOptMap = {
   dynamicEmojiList: DouyinMethodOptionsMap['EmojiProParams']
   commentReplies: DouyinMethodOptionsMap['CommentReplyParams']
   danmakuList: DouyinMethodOptionsMap['DanmakuParams']
-  guestUserInfo: DouyinMethodOptionsMap['GuestUserParams']
-  guestMusicInfo: DouyinMethodOptionsMap['GuestMusicParams']
-  guestMusicAwemeList: DouyinMethodOptionsMap['GuestMusicListParams']
-  emojiResourceMeta: DouyinMethodOptionsMap['EmojiResourceParams']
 }

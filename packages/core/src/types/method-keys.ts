@@ -20,10 +20,10 @@ export const BilibiliInternalMethods = {
   COMMENT_REPLIES: '指定评论的回复',
   USER_CARD: '用户主页数据',
   USER_DYNAMICS: '用户主页动态列表数据',
-  USER_LIVE_STATUS: '用户直播状态',
   USER_SPACE_INFO: '用户空间详细信息',
   USER_TOTAL_VIEWS: '获取UP主总播放量',
   DYNAMIC_DETAIL: '动态详情数据',
+  DYNAMIC_CARD: '动态卡片数据',
   BANGUMI_INFO: '番剧基本信息数据',
   BANGUMI_STREAM: '番剧下载信息数据',
   LIVE_ROOM_INFO: '直播间信息',
@@ -51,10 +51,10 @@ export const BilibiliFetcherMethods = {
   COMMENT_REPLIES: 'fetchCommentReplies',
   USER_CARD: 'fetchUserCard',
   USER_DYNAMICS: 'fetchUserDynamicList',
-  USER_LIVE_STATUS: 'fetchUserLiveStatus',
   USER_SPACE_INFO: 'fetchUserSpaceInfo',
   USER_TOTAL_VIEWS: 'fetchUploaderTotalViews',
   DYNAMIC_DETAIL: 'fetchDynamicDetail',
+  DYNAMIC_CARD: 'fetchDynamicCard',
   BANGUMI_INFO: 'fetchBangumiInfo',
   BANGUMI_STREAM: 'fetchBangumiStreamUrl',
   LIVE_ROOM_INFO: 'fetchLiveRoomInfo',
@@ -173,17 +173,17 @@ export const XiaohongshuFetcherMethods = {
 // 类型定义
 // ============================================================================
 
-export type BilibiliInternalMethodKey = (typeof BilibiliInternalMethods)[keyof typeof BilibiliInternalMethods]
-export type BilibiliFetcherMethodKey = (typeof BilibiliFetcherMethods)[keyof typeof BilibiliFetcherMethods]
+export type BilibiliInternalMethodKey = typeof BilibiliInternalMethods[keyof typeof BilibiliInternalMethods]
+export type BilibiliFetcherMethodKey = typeof BilibiliFetcherMethods[keyof typeof BilibiliFetcherMethods]
 
-export type DouyinInternalMethodKey = (typeof DouyinInternalMethods)[keyof typeof DouyinInternalMethods]
-export type DouyinFetcherMethodKey = (typeof DouyinFetcherMethods)[keyof typeof DouyinFetcherMethods]
+export type DouyinInternalMethodKey = typeof DouyinInternalMethods[keyof typeof DouyinInternalMethods]
+export type DouyinFetcherMethodKey = typeof DouyinFetcherMethods[keyof typeof DouyinFetcherMethods]
 
-export type KuaishouInternalMethodKey = (typeof KuaishouInternalMethods)[keyof typeof KuaishouInternalMethods]
-export type KuaishouFetcherMethodKey = (typeof KuaishouFetcherMethods)[keyof typeof KuaishouFetcherMethods]
+export type KuaishouInternalMethodKey = typeof KuaishouInternalMethods[keyof typeof KuaishouInternalMethods]
+export type KuaishouFetcherMethodKey = typeof KuaishouFetcherMethods[keyof typeof KuaishouFetcherMethods]
 
-export type XiaohongshuInternalMethodKey = (typeof XiaohongshuInternalMethods)[keyof typeof XiaohongshuInternalMethods]
-export type XiaohongshuFetcherMethodKey = (typeof XiaohongshuFetcherMethods)[keyof typeof XiaohongshuFetcherMethods]
+export type XiaohongshuInternalMethodKey = typeof XiaohongshuInternalMethods[keyof typeof XiaohongshuInternalMethods]
+export type XiaohongshuFetcherMethodKey = typeof XiaohongshuFetcherMethods[keyof typeof XiaohongshuFetcherMethods]
 
 // ============================================================================
 // 映射表：内部方法名 -> Fetcher 方法名
@@ -198,10 +198,10 @@ export const BilibiliMethodToFetcher: Record<BilibiliInternalMethodKey, Bilibili
   [BilibiliInternalMethods.COMMENT_REPLIES]: BilibiliFetcherMethods.COMMENT_REPLIES,
   [BilibiliInternalMethods.USER_CARD]: BilibiliFetcherMethods.USER_CARD,
   [BilibiliInternalMethods.USER_DYNAMICS]: BilibiliFetcherMethods.USER_DYNAMICS,
-  [BilibiliInternalMethods.USER_LIVE_STATUS]: BilibiliFetcherMethods.USER_LIVE_STATUS,
   [BilibiliInternalMethods.USER_SPACE_INFO]: BilibiliFetcherMethods.USER_SPACE_INFO,
   [BilibiliInternalMethods.USER_TOTAL_VIEWS]: BilibiliFetcherMethods.USER_TOTAL_VIEWS,
   [BilibiliInternalMethods.DYNAMIC_DETAIL]: BilibiliFetcherMethods.DYNAMIC_DETAIL,
+  [BilibiliInternalMethods.DYNAMIC_CARD]: BilibiliFetcherMethods.DYNAMIC_CARD,
   [BilibiliInternalMethods.BANGUMI_INFO]: BilibiliFetcherMethods.BANGUMI_INFO,
   [BilibiliInternalMethods.BANGUMI_STREAM]: BilibiliFetcherMethods.BANGUMI_STREAM,
   [BilibiliInternalMethods.LIVE_ROOM_INFO]: BilibiliFetcherMethods.LIVE_ROOM_INFO,
@@ -272,7 +272,10 @@ export const XiaohongshuMethodToFetcher: Record<XiaohongshuInternalMethodKey, Xi
  * @param internalMethod - 内部方法名 (中文)
  * @returns Fetcher 方法名 (英文)
  */
-export function toFetcherMethod(platform: 'bilibili' | 'douyin' | 'kuaishou' | 'xiaohongshu', internalMethod: string): string {
+export function toFetcherMethod (
+  platform: 'bilibili' | 'douyin' | 'kuaishou' | 'xiaohongshu',
+  internalMethod: string
+): string {
   const maps: Record<string, Record<string, string>> = {
     bilibili: BilibiliMethodToFetcher,
     douyin: DouyinMethodToFetcher,

@@ -5,7 +5,6 @@ import type { DyEmojiList } from './EmojiList/index'
 import type { DyEmojiProList } from './EmojiProList/index'
 import type { DyImageAlbumWork } from './ImageAlbumWork/index'
 import type { DyMusicWork } from './MusicWork/index'
-import type { DyPassportQrcode, DyPassportQrcodeStatus, DyPassportSendCode, DyPassportValidateCode } from './PassportLogin/index'
 import type { SearchInfoGeneralData, SearchInfoUser, SearchInfoVideo } from './SearchInfo'
 import type { DySlidesWork } from './SlidesWork/index'
 import type { DySuggestWords } from './SuggestWords/index'
@@ -27,7 +26,6 @@ export * from './EmojiList/index'
 export * from './EmojiProList/index'
 export * from './ImageAlbumWork/index'
 export * from './MusicWork/index'
-export * from './PassportLogin/index'
 export * from './SearchInfo/index'
 export * from './SlidesWork/index'
 export * from './SuggestWords/index'
@@ -43,7 +41,7 @@ export * from './WorkComments/index'
  * 将 methodType 映射到对应的返回数据类型
  */
 export interface DouyinReturnTypeMap {
-  parseWork: DyVideoWork | DyImageAlbumWork | DySlidesWork | (DyImageAlbumWork & ArticleWork)
+  parseWork: DyVideoWork | DyImageAlbumWork | DySlidesWork | DyImageAlbumWork & ArticleWork
   textWork: ArticleWork
   videoWork: DyVideoWork
   imageAlbumWork: DyImageAlbumWork
@@ -62,16 +60,4 @@ export interface DouyinReturnTypeMap {
   liveRoomInfo: DyUserLiveVideos
   loginQrcode: any
   commentReplies: CommentReply
-  passportQrcode: DyPassportQrcode
-  passportQrcodeStatus: DyPassportQrcodeStatus
-  passportSendCode: DyPassportSendCode
-  passportValidateCode: DyPassportValidateCode
-  /** iesdouyin v2 原样响应，字段怎么读由调用方决定 */
-  guestUserInfo: any
-  /** iesdouyin v2 原样响应，字段怎么读由调用方决定 */
-  guestMusicInfo: any
-  /** iesdouyin v2 原样响应，字段怎么读由调用方决定 */
-  guestMusicAwemeList: any
-  /** App 资源包元信息原样响应 */
-  emojiResourceMeta: any
 }

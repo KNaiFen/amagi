@@ -1,13 +1,22 @@
-import { emitLogError, fetchData, isNetworkErrorResult } from 'amagi/model'
+import { logger } from 'amagi/model/logger'
+import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
 import { getXiaohongshuDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
 import { ErrorDetail } from 'amagi/types/NetworksConfigType'
-import { extractCreatorInfoFromHtml } from 'amagi/validation/utils'
+import { extractCreatorInfoFromHtml, extractXiaohongshuNoteDetailFromHtml } from 'amagi/validation/utils'
 import { AxiosRequestConfig } from 'axios'
 
 import { createXiaohongshuApiUrls } from './API'
 import { xiaohongshuSign } from './sign'
+
+const hasXiaohongshuNoteCard = (value: any): boolean => {
+  return Boolean(value?.data?.data?.items?.[0]?.note_card)
+}
+
+const buildXiaohongshuNoteDetailPageUrl = (noteId: string, xsecToken: string): string => {
+  return `https://www.xiaohongshu.com/discovery/item/${noteId}?xsec_token=${encodeURIComponent(xsecToken)}`
+}
 
 /**
  * 小红书数据获取函数
@@ -16,203 +25,223 @@ import { xiaohongshuSign } from './sign'
  * @param requestConfig - 外部请求配置
  * @returns 返回小红书数据
  */
-export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>(
+export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap> (
   data: XiaohongshuDataOptionsMap[T]['opt'],
   cookie?: string,
   requestConfig?: RequestConfig
 ) => {
-  /** 使用指定 Cookie 构建一次完整的小红书 API 请求。 */
-  const requestWithCookie = async (requestCookie: string) => {
-    const defHeaders = getXiaohongshuDefaultConfig(requestCookie)['headers']
+  const defHeaders = getXiaohongshuDefaultConfig(cookie)['headers']
 
-    const baseRequestConfig: AxiosRequestConfig = {
-      method: 'POST',
-      timeout: 10000,
-      ...requestConfig,
-      headers: {
-        ...defHeaders,
-        ...(requestConfig?.headers ?? {})
-      }
-    }
-
-    const xiaohongshuApiUrls = createXiaohongshuApiUrls()
-
-    switch (data.methodType) {
-      case 'homeFeed': {
-        const homeFeedData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.homeFeed(data).Url,
-          data: JSON.stringify(xiaohongshuApiUrls.homeFeed(data).Body),
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSPost(
-              xiaohongshuApiUrls.homeFeed(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web',
-              xiaohongshuApiUrls.homeFeed(data).Body
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return homeFeedData
-      }
-
-      case 'noteDetail': {
-        const noteData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.noteDetail(data).Url,
-          data: xiaohongshuApiUrls.noteDetail(data).Body,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSPost(
-              xiaohongshuApiUrls.noteDetail(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web',
-              xiaohongshuApiUrls.noteDetail(data).Body
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return noteData
-      }
-
-      case 'noteComments': {
-        const baseRequestConfig: AxiosRequestConfig = {
-          method: 'GET',
-          timeout: 10000,
-          ...requestConfig,
-          headers: {
-            ...defHeaders,
-            ...(requestConfig?.headers ?? {})
-          }
-        }
-
-        const commentData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.noteComments(data).Url,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSGet(
-              xiaohongshuApiUrls.noteComments(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web'
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return commentData
-      }
-
-      case 'userProfile': {
-        const baseRequestConfig: AxiosRequestConfig = {
-          method: 'GET',
-          timeout: 10000,
-          ...requestConfig,
-          headers: {
-            ...defHeaders,
-            ...(requestConfig?.headers ?? {})
-          }
-        }
-
-        const userData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.userProfile(data).Url,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSGet(
-              xiaohongshuApiUrls.userProfile(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web'
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        const pageData = extractCreatorInfoFromHtml(userData)
-
-        return {
-          code: 0,
-          data: pageData,
-          msg: 'success'
-        }
-      }
-
-      case 'userNoteList': {
-        const userNoteData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          method: 'GET',
-          url: xiaohongshuApiUrls.userNoteList(data).Url,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-b3-traceid': xiaohongshuSign.generateXB3Traceid(),
-            'x-s': xiaohongshuSign.generateXSGet(
-              xiaohongshuApiUrls.userNoteList(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web'
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return userNoteData
-      }
-
-      case 'emojiList': {
-        const baseRequestConfig: AxiosRequestConfig = {
-          method: 'GET',
-          timeout: 10000,
-          ...requestConfig,
-          headers: {
-            ...defHeaders,
-            ...(requestConfig?.headers ?? {})
-          }
-        }
-
-        const emojiListData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.emojiList(data).Url,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSGet(
-              xiaohongshuApiUrls.emojiList(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web'
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return emojiListData
-      }
-
-      case 'searchNotes': {
-        const searchNoteData = await GlobalGetData(data.methodType, {
-          ...baseRequestConfig,
-          url: xiaohongshuApiUrls.searchNotes(data).Url,
-          data: xiaohongshuApiUrls.searchNotes(data).Body,
-          headers: {
-            ...baseRequestConfig.headers,
-            'x-s': xiaohongshuSign.generateXSPost(
-              xiaohongshuApiUrls.searchNotes(data).apiPath,
-              xiaohongshuSign.extractA1FromCookie(requestCookie),
-              'xhs-pc-web'
-            ),
-            'x-s-common': xiaohongshuSign.generateXSCommon(requestCookie),
-            'x-t': xiaohongshuSign.generateXT()
-          }
-        })
-        return searchNoteData
-      }
-
-      default:
-        throw new Error(`Unknown Xiaohongshu API method: "${(data as any).methodType}"`)
+  const baseRequestConfig: AxiosRequestConfig = {
+    method: 'POST',
+    timeout: 10000,
+    ...requestConfig,
+    headers: {
+      ...defHeaders,
+      ...(requestConfig?.headers ?? {})
     }
   }
 
-  return requestWithCookie(cookie?.trim() ?? '')
+  const xiaohongshuApiUrls = createXiaohongshuApiUrls()
+
+  switch (data.methodType) {
+    case 'homeFeed': {
+      const homeFeedData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.homeFeed(data).Url,
+        data: JSON.stringify(xiaohongshuApiUrls.homeFeed(data).Body),
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSPost(
+            xiaohongshuApiUrls.homeFeed(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web',
+            xiaohongshuApiUrls.homeFeed(data).Body
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      return homeFeedData
+    }
+
+    case 'noteDetail': {
+      const noteData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.noteDetail(data).Url,
+        data: xiaohongshuApiUrls.noteDetail(data).Body,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSPost(
+            xiaohongshuApiUrls.noteDetail(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web',
+            xiaohongshuApiUrls.noteDetail(data).Body
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+
+      if (hasXiaohongshuNoteCard(noteData)) {
+        return noteData
+      }
+
+      logger.warn(`[Xiaohongshu] noteDetail API returned empty note_card for ${data.note_id}, falling back to HTML page`)
+      const noteDetailHtml = await GlobalGetData(`${data.methodType}:html`, {
+        ...baseRequestConfig,
+        method: 'GET',
+        url: buildXiaohongshuNoteDetailPageUrl(data.note_id, data.xsec_token),
+        data: undefined,
+        headers: {
+          ...baseRequestConfig.headers,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          Referer: 'https://www.xiaohongshu.com/'
+        }
+      })
+
+      if (typeof noteDetailHtml === 'string') {
+        const htmlDetail = extractXiaohongshuNoteDetailFromHtml(noteDetailHtml, data.note_id, data.xsec_token)
+        if (hasXiaohongshuNoteCard(htmlDetail)) {
+          return htmlDetail
+        }
+      }
+
+      return noteData
+    }
+
+    case 'noteComments': {
+      const baseRequestConfig: AxiosRequestConfig = {
+        method: 'GET',
+        timeout: 10000,
+        ...requestConfig,
+        headers: {
+          ...defHeaders,
+          ...(requestConfig?.headers ?? {})
+        }
+      }
+
+      const commentData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.noteComments(data).Url,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSGet(
+            xiaohongshuApiUrls.noteComments(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web'
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      return commentData
+    }
+
+    case 'userProfile': {
+      const baseRequestConfig: AxiosRequestConfig = {
+        method: 'GET',
+        timeout: 10000,
+        ...requestConfig,
+        headers: {
+          ...defHeaders,
+          ...(requestConfig?.headers ?? {})
+        }
+      }
+
+      const userData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.userProfile(data).Url,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSGet(
+            xiaohongshuApiUrls.userProfile(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web'
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      const pageData = extractCreatorInfoFromHtml(userData)
+
+      return {
+        code: 0,
+        data: pageData,
+        msg: 'success'
+      }
+    }
+
+    case 'userNoteList': {
+      const userNoteData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        method: 'GET',
+        url: xiaohongshuApiUrls.userNoteList(data).Url,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-b3-traceid': xiaohongshuSign.generateXB3Traceid(),
+          'x-s': xiaohongshuSign.generateXSGet(
+            xiaohongshuApiUrls.userNoteList(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web'
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      return userNoteData
+    }
+
+    case 'emojiList': {
+      const baseRequestConfig: AxiosRequestConfig = {
+        method: 'GET',
+        timeout: 10000,
+        ...requestConfig,
+        headers: {
+          ...defHeaders,
+          ...(requestConfig?.headers ?? {})
+        }
+      }
+
+      const emojiListData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.emojiList(data).Url,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSGet(
+            xiaohongshuApiUrls.emojiList(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web'
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      return emojiListData
+    }
+
+    case 'searchNotes': {
+      const searchNoteData = await GlobalGetData(data.methodType, {
+        ...baseRequestConfig,
+        url: xiaohongshuApiUrls.searchNotes(data).Url,
+        data: xiaohongshuApiUrls.searchNotes(data).Body,
+        headers: {
+          ...baseRequestConfig.headers,
+          'x-s': xiaohongshuSign.generateXSPost(
+            xiaohongshuApiUrls.searchNotes(data).apiPath,
+            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
+            'xhs-pc-web'
+          ),
+          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+          'x-t': xiaohongshuSign.generateXT()
+        }
+      })
+      return searchNoteData
+    }
+
+    default:
+      throw new Error(`Unknown Xiaohongshu API method: "${logger.red((data as any).methodType)}"`)
+  }
 }
 
 /**
@@ -242,7 +271,7 @@ const GlobalGetData = async (methodType: string, config: AxiosRequestConfig) => 
 
     return response
   } catch (error: any) {
-    emitLogError(`Xiaohongshu API request failed [${methodType}]:`, error.message)
+    logger.error(`Xiaohongshu API request failed [${methodType}]:`, error.message)
 
     const errorDetail: ErrorDetail = {
       errorDescription: error.message ?? 'Unknown error',
