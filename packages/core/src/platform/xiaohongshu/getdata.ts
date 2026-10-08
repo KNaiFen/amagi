@@ -11,7 +11,7 @@ import { createXiaohongshuApiUrls } from './API'
 import { xiaohongshuSign } from './sign'
 
 const hasXiaohongshuNoteCard = (value: any): boolean => {
-  return Boolean(value?.data?.data?.items?.[0]?.note_card)
+  return Boolean(value?.data?.items?.[0]?.note_card)
 }
 
 const buildXiaohongshuNoteDetailPageUrl = (noteId: string, xsecToken: string): string => {
@@ -262,7 +262,7 @@ const GlobalGetData = async (methodType: string, config: AxiosRequestConfig) => 
       throw networkError
     }
 
-    if (typeof response === 'string' && response.includes('<html>')) {
+    if (typeof response === 'string' && /<html\b[^>]*>/i.test(response)) {
       return response
     }
     if (response.code !== 0) {
