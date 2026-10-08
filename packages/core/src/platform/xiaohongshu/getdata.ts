@@ -30,7 +30,7 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
   cookie?: string,
   requestConfig?: RequestConfig
 ) => {
-  const defHeaders = getXiaohongshuDefaultConfig(cookie)['headers']
+  const defHeaders = getXiaohongshuDefaultConfig(cookie, requestConfig)['headers']
 
   const baseRequestConfig: AxiosRequestConfig = {
     method: 'POST',
