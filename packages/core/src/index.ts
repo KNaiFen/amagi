@@ -2,13 +2,8 @@ import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { getBilibiliData, getDouyinData, getKuaishouData, getXiaohongshuData } from 'amagi/model/DataFetchers'
 import {
   bilibiliUtils,
-  createBilibiliRoutes,
-  createDouyinRoutes,
-  createKuaishouRoutes,
-  createXiaohongshuRoutes,
   douyinUtils,
   kuaishouUtils
 } from 'amagi/platform'
@@ -52,8 +47,6 @@ const getVersion = (): string => {
 
 const VERSION = getVersion()
 
-export { getBilibiliData, getDouyinData, getKuaishouData } from './model/DataFetchers'
-export * from './utils/errors'
 export * from './validation'
 export * from 'amagi/model'
 export * from 'amagi/platform'
@@ -87,38 +80,6 @@ export type { BoundDouyinFetcher, DouyinFetcher, IBoundDouyinFetcher, IDouyinFet
 export type { BoundKuaishouFetcher, IBoundKuaishouFetcher, IKuaishouFetcher, KuaishouFetcher } from './model/fetchers/kuaishou'
 export type { BoundXiaohongshuFetcher, IBoundXiaohongshuFetcher, IXiaohongshuFetcher, XiaohongshuFetcher } from './model/fetchers/xiaohongshu'
 
-// v6 新增导出 - API 规范
-export type {
-  ApiEndpoint,
-  BilibiliMethodKey,
-  BilibiliMethodValue,
-  DouyinMethodKey,
-  DouyinMethodValue,
-  HttpMethod,
-  KuaishouMethodKey,
-  KuaishouMethodValue,
-  Platform,
-  XiaohongshuMethodKey,
-  XiaohongshuMethodValue
-} from './types/api-spec'
-export {
-  BilibiliApiRoutes,
-  BilibiliMethodMapping,
-  DouyinApiRoutes,
-  DouyinMethodMapping,
-  getApiRoute,
-  getEnglishMethodName,
-  KuaishouApiRoutes,
-  KuaishouMethodMapping,
-  XiaohongshuApiRoutes,
-  XiaohongshuMethodMapping
-} from './types/api-spec'
-
-/**
- * @deprecated 请使用 createAmagiClient 替代
- */
-export const amagiClient: typeof createAmagiClient = createAmagiClient
-
 /** amagi 的构造函数类型 */
 type AmagiConstructor = {
   new(options?: Options): ReturnType<typeof createAmagiClient>
@@ -133,27 +94,6 @@ type AmagiConstructor = {
   kuaishou: typeof kuaishouUtils
   /** 小红书相关功能模块 (工具集) */
   xiaohongshu: typeof xiaohongshuUtils
-  /**
-   * @deprecated v6 已废弃，请使用 douyinFetcher 替代
-   * @throws {DeprecatedApiError} 调用时抛出废弃错误
-   */
-  getDouyinData: (...args: any[]) => never
-  /**
-   * @deprecated v6 已废弃，请使用 bilibiliFetcher 替代
-   * @throws {DeprecatedApiError} 调用时抛出废弃错误
-   */
-  getBilibiliData: (...args: any[]) => never
-  /**
-   * @deprecated v6 已废弃，请使用 kuaishouFetcher 替代
-   * @throws {DeprecatedApiError} 调用时抛出废弃错误
-   */
-  getKuaishouData: (...args: any[]) => never
-  /**
-   * @deprecated v6 已废弃，请使用 xiaohongshuFetcher 替代
-   * @throws {DeprecatedApiError} 调用时抛出废弃错误
-   */
-  getXiaohongshuData: (...args: any[]) => never
-
   // ========== v6 新增静态 API ==========
   /** 事件系统 */
   events: typeof amagiEvents
@@ -194,11 +134,6 @@ type AmagiConstructor = {
  * @returns 返回一个新的 amagi 客户端实例
  */
 function CreateAmagiApp (this: any, options: Options = {}): ReturnType<typeof createAmagiClient> {
-  // 是否通过 new 关键字调用
-  if (!(this instanceof CreateAmagiApp)) {
-    return createAmagiClient(options)
-  }
-
   return createAmagiClient(options)
 }
 
@@ -214,11 +149,6 @@ CreateAmagiApp.douyin = douyinUtils
 CreateAmagiApp.bilibili = bilibiliUtils
 CreateAmagiApp.kuaishou = kuaishouUtils
 CreateAmagiApp.xiaohongshu = xiaohongshuUtils
-
-CreateAmagiApp.getDouyinData = getDouyinData
-CreateAmagiApp.getBilibiliData = getBilibiliData
-CreateAmagiApp.getKuaishouData = getKuaishouData
-CreateAmagiApp.getXiaohongshuData = getXiaohongshuData
 
 // v6 新增静态属性
 CreateAmagiApp.events = amagiEvents
@@ -246,10 +176,3 @@ const amagi: typeof Client = Client
  * GPL-3.0 Licensed
  */
 export { amagi, Client as default }
-
-export {
-  createBilibiliRoutes as registerBilibiliRoutes,
-  createDouyinRoutes as registerDouyinRoutes,
-  createKuaishouRoutes as registerKuaishouRoutes,
-  createXiaohongshuRoutes as registerXiaohongshuRoutes
-}

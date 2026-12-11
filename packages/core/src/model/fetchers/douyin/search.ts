@@ -7,7 +7,7 @@ import { RequestConfig } from 'amagi/server'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 import { Result } from 'amagi/validation'
 
-import type { ConditionalReturnType, DouyinSearchOptions, DouyinSuggestWordsOptions, TypeMode } from '../types'
+import type { ConditionalReturnType, DouyinSearchOptions, TypeMode } from '../types'
 import { fetchDouyinInternal } from './internal'
 
 /**
@@ -38,25 +38,4 @@ export async function searchContent<M extends TypeMode = 'loose'> (
 ): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['search'], M>>> {
   // type is already in English format ('general' | 'user' | 'video'), pass directly
   return fetchDouyinInternal('search', options, { cookie, requestConfig })
-}
-
-/**
- * 获取抖音热词/搜索建议
- * @param options - 热词参数
- * @param options.query - 搜索关键词
- * @param cookie - 抖音 Cookie (可选)
- * @param requestConfig - 请求配置 (可选)
- * @returns 热词/搜索建议列表
- * @example
- * ```typescript
- * const result = await fetchSuggestWords({ query: '美' }, cookie)
- * console.log(result.data.sug_list) // 建议词列表
- * ```
- */
-export async function fetchSuggestWords<M extends TypeMode = 'loose'> (
-  options: DouyinSuggestWordsOptions,
-  cookie?: string,
-  requestConfig?: RequestConfig
-): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['suggestWords'], M>>> {
-  return fetchDouyinInternal('suggestWords', options, { cookie, requestConfig })
 }

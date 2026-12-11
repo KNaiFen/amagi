@@ -45,31 +45,9 @@ export const BilibiliCommentParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['
     .optional()
 })
 
-/** 评论回复参数验证 */
-export const BilibiliCommentReplyParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['CommentReplyParams']> = zod.object({
-  methodType: zod.literal('commentReplies', { error: '方法类型必须是"commentReplies"' }),
-  oid: zod.string({ error: 'OID必须是字符串' }).min(1, { error: 'OID不能为空' }),
-  type: smartNumber('评论类型不能为空', 1, true)
-    .refine(
-      (val) => [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 33].includes(val),
-      { error: '无效的评论区类型' }
-    ),
-  root: zod.string({ error: '根评论ID必须是字符串' }).min(1, { error: '根评论ID不能为空' }),
-  number: zod.coerce.number({ error: '评论数量必须是数字' })
-    .int({ error: '评论数量必须是整数' })
-    .positive({ error: '评论数量必须是正数' })
-    .default(20)
-    .optional(),
-  pn: zod.coerce.number({ error: '页码必须是数字' })
-    .int({ error: '页码必须是整数' })
-    .positive({ error: '页码必须是正数' })
-    .default(1)
-    .optional()
-})
-
 /** 用户参数验证 */
 export const BilibiliUserParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['UserParams']> = zod.object({
-  methodType: zod.enum(['userCard', 'userDynamicList', 'uploaderTotalViews', 'userSpaceInfo'], {
+  methodType: zod.enum(['userCard', 'userDynamicList'], {
     error: '方法类型必须是指定的枚举值之一'
   }),
   host_mid: smartNumber('UP主UID不能为空', 1, true),
@@ -105,7 +83,7 @@ export const BilibiliBangumiStreamParamsSchema: zod.ZodType<BilibiliMethodOption
 
 /** 动态参数验证 */
 export const BilibiliDynamicParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['DynamicParams']> = zod.object({
-  methodType: zod.enum(['dynamicDetail', 'dynamicCard'], {
+  methodType: zod.enum(['dynamicDetail'], {
     error: '方法类型必须是"dynamicDetail"或"dynamicCard"'
   }),
   dynamic_id: zod.string({ error: '动态ID必须是字符串' }).min(1, { error: '动态ID不能为空' })
@@ -143,37 +121,16 @@ export const BilibiliAv2BvParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['Av
     .positive({ error: 'AVID必须是正数' })
 })
 
-/** BV转AV参数验证 */
-export const BilibiliBv2AvParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['Bv2AvParams']> = zod.object({
-  methodType: zod.literal('bvToAv', { error: '方法类型必须是"bvToAv"' }),
-  bvid: zod.string({ error: 'BVID必须是字符串' }).min(1, { error: 'BVID不能为空' })
-})
-
 /** 专栏内容参数验证 */
 export const BilibiliArticleParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['ArticleParams']> = zod.object({
   methodType: zod.literal('articleContent', { error: '方法类型必须是"articleContent"' }),
   id: zod.string({ error: '专栏ID必须是字符串' }).min(1, { error: '专栏ID不能为空' })
 })
 
-/** 专栏卡片参数验证 */
-export const BilibiliArticleCardParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['ArticleCardParams']> = zod.object({
-  methodType: zod.literal('articleCards', { error: '方法类型必须是"articleCards"' }),
-  ids: zod.union([
-    zod.array(zod.string({ error: '被查询的 id 列表必须是字符串数组' })).min(1, { error: '被查询的 id 列表不能为空' }),
-    zod.string({ error: '被查询的 id 列表必须是字符串' }).min(1, { error: '被查询的 id 列表不能为空' })
-  ])
-})
-
 /** 专栏信息参数验证 */
 export const BilibiliArticleInfoParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['ArticleInfoParams']> = zod.object({
   methodType: zod.literal('articleInfo', { error: '方法类型必须是"articleInfo"' }),
   id: zod.string({ error: '专栏ID必须是字符串' }).min(1, { error: '专栏ID不能为空' })
-})
-
-/** 文集信息参数验证 */
-export const BilibiliColumnInfoParamsSchema: zod.ZodType<BilibiliMethodOptionsMap['ColumnInfoParams']> = zod.object({
-  methodType: zod.literal('articleListInfo', { error: '方法类型必须是"articleListInfo"' }),
-  id: zod.string({ error: '文集ID必须是字符串' }).min(1, { error: '文集ID不能为空' })
 })
 
 /** 验证码申请参数验证 */
@@ -209,61 +166,23 @@ export const BilibiliValidationSchemas = {
   videoInfo: BilibiliVideoParamsSchema,
   videoStream: BilibiliVideoDownloadParamsSchema,
   comments: BilibiliCommentParamsSchema,
-  commentReplies: BilibiliCommentReplyParamsSchema,
   userCard: BilibiliUserParamsSchema,
   userDynamicList: BilibiliUserParamsSchema,
-  userSpaceInfo: BilibiliUserParamsSchema,
   emojiList: BilibiliEmojiParamsSchema,
   bangumiInfo: BilibiliBangumiInfoParamsSchema,
   bangumiStream: BilibiliBangumiStreamParamsSchema,
   dynamicDetail: BilibiliDynamicParamsSchema,
-  dynamicCard: BilibiliDynamicParamsSchema,
   liveRoomInfo: BilibiliLiveParamsSchema,
   liveRoomInit: BilibiliLiveParamsSchema,
   loginStatus: BilibiliLoginParamsSchema,
   loginQrcode: BilibiliQrcodeParamsSchema,
   qrcodeStatus: BilibiliQrcodeStatusParamsSchema,
-  uploaderTotalViews: BilibiliUserParamsSchema,
   avToBv: BilibiliAv2BvParamsSchema,
-  bvToAv: BilibiliBv2AvParamsSchema,
   articleContent: BilibiliArticleParamsSchema,
-  articleCards: BilibiliArticleCardParamsSchema,
   articleInfo: BilibiliArticleInfoParamsSchema,
-  articleListInfo: BilibiliColumnInfoParamsSchema,
   captchaFromVoucher: BilibiliApplyCaptchaParamsSchema,
   validateCaptcha: BilibiliValidateCaptchaParamsSchema,
   videoDanmaku: BilibiliDanmakuParamsSchema
-} as const
-
-/** B站方法路由映射 */
-export const BilibiliMethodRoutes = {
-  videoInfo: '/fetch_one_video',
-  videoStream: '/fetch_video_playurl',
-  comments: '/fetch_work_comments',
-  commentReplies: '/fetch_comment_reply',
-  userCard: '/fetch_user_profile',
-  userDynamicList: '/fetch_user_dynamic',
-  userSpaceInfo: '/fetch_user_space_info',
-  emojiList: '/fetch_emoji_list',
-  bangumiInfo: '/fetch_bangumi_video_info',
-  bangumiStream: '/fetch_bangumi_video_playurl',
-  dynamicDetail: '/fetch_dynamic_info',
-  dynamicCard: '/fetch_dynamic_card',
-  liveRoomInfo: '/fetch_live_room_detail',
-  liveRoomInit: '/fetch_liveroom_def',
-  loginStatus: '/login_basic_info',
-  loginQrcode: '/new_login_qrcode',
-  qrcodeStatus: '/check_qrcode',
-  uploaderTotalViews: '/fetch_user_full_view',
-  avToBv: '/av_to_bv',
-  bvToAv: '/bv_to_av',
-  articleContent: '/fetch_article_content',
-  articleCards: '/fetch_article_card',
-  articleInfo: '/fetch_article_info',
-  articleListInfo: '/fetch_column_info',
-  captchaFromVoucher: '/apply_captcha',
-  validateCaptcha: '/validate_captcha',
-  videoDanmaku: '/fetch_danmaku'
 } as const
 
 /** B站方法类型 */

@@ -7,28 +7,8 @@ import { RequestConfig } from 'amagi/server'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
 import { Result } from 'amagi/validation'
 
-import type { ConditionalReturnType, TypeMode, XiaohongshuCommentsOptions, XiaohongshuHomeFeedOptions, XiaohongshuNoteDetailOptions } from '../types'
+import type { ConditionalReturnType, TypeMode, XiaohongshuCommentsOptions, XiaohongshuNoteDetailOptions } from '../types'
 import { fetchXiaohongshuInternal } from './internal'
-
-/**
- * 获取小红书首页推荐数据
- * @param options - 首页参数 (可选)
- * @param cookie - 小红书 Cookie (可选)
- * @param requestConfig - 请求配置 (可选)
- * @returns 首页推荐笔记列表
- * @example
- * ```typescript
- * const result = await fetchHomeFeed({}, cookie)
- * console.log(result.data.items) // 推荐笔记列表
- * ```
- */
-export async function fetchHomeFeed<M extends TypeMode = 'loose'> (
-  options: XiaohongshuHomeFeedOptions = {},
-  cookie?: string,
-  requestConfig?: RequestConfig
-): Promise<Result<ConditionalReturnType<XiaohongshuDataOptionsMap['homeFeed']['data'], M>>> {
-  return fetchXiaohongshuInternal('homeFeed', options, { cookie, requestConfig })
-}
 
 /**
  * 获取小红书笔记详情

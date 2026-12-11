@@ -116,16 +116,6 @@ const resolveXiaohongshuHtmlNote = (
 }
 
 /**
- * 从页面HTML中提取用户信息
- * @param html - 包含用户页面HTML的字符串
- * @returns 提取到的用户信息对象或null
- */
-export const extractCreatorInfoFromHtml = (html: string) => {
-  const info = extractInitialStateFromHtml(html)
-  return info?.user?.userPageData ?? null
-}
-
-/**
  * 从小红书笔记详情页 HTML 中提取兼容 API 的笔记详情结构
  * @param html - 笔记详情页 HTML
  * @param noteId - 目标笔记 ID（可选）

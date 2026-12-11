@@ -8,23 +8,16 @@ import { mergeRequestConfig } from '../../../server/request-config'
 
 import type {
   XiaohongshuCommentsOptions,
-  XiaohongshuHomeFeedOptions,
   XiaohongshuNoteDetailOptions,
-  XiaohongshuSearchNotesOptions,
-  XiaohongshuUserNotesOptions,
-  XiaohongshuUserProfileOptions
 } from '../types'
 import { fetchEmojiList } from './misc'
-import { fetchHomeFeed, fetchNoteComments, fetchNoteDetail } from './note'
-import { searchNotes } from './search'
+import { fetchNoteComments, fetchNoteDetail } from './note'
+
 import type { IBoundXiaohongshuFetcher, IXiaohongshuFetcher } from './types'
-import { fetchUserNoteList, fetchUserProfile } from './user'
 
 // 导出所有 API 函数
 export * from './misc'
 export * from './note'
-export * from './search'
-export * from './user'
 
 // 导出接口类型
 export type { IBoundXiaohongshuFetcher, IXiaohongshuFetcher } from './types'
@@ -43,12 +36,8 @@ export type { IBoundXiaohongshuFetcher, IXiaohongshuFetcher } from './types'
  * ```
  */
 export const xiaohongshuFetcher = {
-  fetchHomeFeed,
   fetchNoteDetail,
   fetchNoteComments,
-  fetchUserProfile,
-  fetchUserNoteList,
-  searchNotes,
   fetchEmojiList
 } as IXiaohongshuFetcher
 
@@ -76,18 +65,10 @@ export function createBoundXiaohongshuFetcher (
   const resolveRequestConfig = (reqConfig?: RequestConfig) => mergeRequestConfig(requestConfig, reqConfig)
 
   return {
-    fetchHomeFeed: (options: XiaohongshuHomeFeedOptions = {}, reqConfig?: RequestConfig) =>
-      fetchHomeFeed(options, cookie, resolveRequestConfig(reqConfig)),
     fetchNoteDetail: (options: XiaohongshuNoteDetailOptions, reqConfig?: RequestConfig) =>
       fetchNoteDetail(options, cookie, resolveRequestConfig(reqConfig)),
     fetchNoteComments: (options: XiaohongshuCommentsOptions, reqConfig?: RequestConfig) =>
       fetchNoteComments(options, cookie, resolveRequestConfig(reqConfig)),
-    fetchUserProfile: (options: XiaohongshuUserProfileOptions, reqConfig?: RequestConfig) =>
-      fetchUserProfile(options, cookie, resolveRequestConfig(reqConfig)),
-    fetchUserNoteList: (options: XiaohongshuUserNotesOptions, reqConfig?: RequestConfig) =>
-      fetchUserNoteList(options, cookie, resolveRequestConfig(reqConfig)),
-    searchNotes: (options: XiaohongshuSearchNotesOptions, reqConfig?: RequestConfig) =>
-      searchNotes(options, cookie, resolveRequestConfig(reqConfig)),
     fetchEmojiList: (options, reqConfig?: RequestConfig) =>
       fetchEmojiList(options, cookie, resolveRequestConfig(reqConfig))
   }

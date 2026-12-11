@@ -59,7 +59,7 @@ export interface DouyinMethodOptionsMap {
 
   /** 获取作品数据 */
   WorkParams: {
-    methodType: 'videoWork' | 'imageAlbumWork' | 'slidesWork' | 'parseWork' | 'textWork'
+    methodType: 'parseWork'
     /** 视频ID、图集ID、合辑ID */
     aweme_id: string
   }
@@ -98,20 +98,6 @@ export interface DouyinMethodOptionsMap {
     web_rid: string
   }
 
-  /** 申请登录二维码 */
-  QrcodeParams: {
-    methodType: 'loginQrcode'
-    /** fp指纹 */
-    verify_fp: string
-  }
-
-  /** 获取热点词数据 */
-  HotWordsParams: {
-    methodType: 'suggestWords'
-    /** 搜索词 */
-    query: string
-  }
-
   /** 搜索数据 */
   SearchParams: {
     methodType: 'search'
@@ -136,11 +122,6 @@ export interface DouyinMethodOptionsMap {
     methodType: 'emojiList'
   }
 
-  /** 获取动态表情数据 */
-  EmojiProParams: {
-    methodType: 'dynamicEmojiList'
-  }
-
   /** 获取弹幕数据 */
   DanmakuParams: {
     methodType: 'danmakuList'
@@ -162,27 +143,6 @@ export interface DouyinMethodOptionsMap {
     /** 视频总时长 */
     duration: number
   }
-
-  /** 获取视频作品数据 */
-  VideoWorkParams: {
-    methodType: 'videoWork'
-    /** 视频ID */
-    aweme_id: string
-  }
-
-  /** 获取图集作品数据 */
-  ImageAlbumWorkParams: {
-    methodType: 'imageAlbumWork'
-    /** 图集ID */
-    aweme_id: string
-  }
-
-  /** 获取合辑作品数据 */
-  SlidesWorkParams: {
-    methodType: 'slidesWork'
-    /** 合辑ID */
-    aweme_id: string
-  }
 }
 
 /**
@@ -191,23 +151,16 @@ export interface DouyinMethodOptionsMap {
  * 用于根据 methodType 字符串获取对应的参数类型
  */
 export type DouyinMethodOptMap = {
-  textWork: DouyinMethodOptionsMap['WorkParams']
-  videoWork: DouyinMethodOptionsMap['WorkParams']
-  imageAlbumWork: DouyinMethodOptionsMap['WorkParams']
-  slidesWork: DouyinMethodOptionsMap['WorkParams']
   parseWork: DouyinMethodOptionsMap['WorkParams']
   comments: DouyinMethodOptionsMap['CommentParams']
   userProfile: DouyinMethodOptionsMap['UserParams']
   userVideoList: DouyinMethodOptionsMap['UserListParams']
   userFavoriteList: DouyinMethodOptionsMap['UserListParams']
   userRecommendList: DouyinMethodOptionsMap['UserListParams']
-  suggestWords: DouyinMethodOptionsMap['HotWordsParams']
   search: DouyinMethodOptionsMap['SearchParams']
   musicInfo: DouyinMethodOptionsMap['MusicParams']
   liveRoomInfo: DouyinMethodOptionsMap['LiveRoomParams']
-  loginQrcode: DouyinMethodOptionsMap['QrcodeParams']
   emojiList: DouyinMethodOptionsMap['EmojiListParams']
-  dynamicEmojiList: DouyinMethodOptionsMap['EmojiProParams']
   commentReplies: DouyinMethodOptionsMap['CommentReplyParams']
   danmakuList: DouyinMethodOptionsMap['DanmakuParams']
 }

@@ -5,11 +5,11 @@
 
 // 导入所有函数用于组装 fetcher 对象
 import { fetchCommentReplies, fetchWorkComments } from './comment'
-import { fetchDynamicEmojiList, fetchEmojiList, fetchLiveRoomInfo, fetchMusicInfo, requestLoginQrcode } from './misc'
-import { fetchSuggestWords, searchContent } from './search'
+import { fetchEmojiList, fetchLiveRoomInfo, fetchMusicInfo } from './misc'
+import { searchContent } from './search'
 import type { IDouyinFetcher } from './types'
 import { fetchUserFavoriteList, fetchUserProfile, fetchUserRecommendList, fetchUserVideoList } from './user'
-import { fetchDanmakuList, fetchImageAlbumWork, fetchSlidesWork, fetchTextWork, fetchVideoWork, parseWork } from './video'
+import { fetchDanmakuList, parseWork } from './video'
 
 // 导出所有 API 函数
 export * from './comment'
@@ -32,15 +32,10 @@ export type { IDouyinFetcher } from './types'
  * ```typescript
  * import { douyinFetcher } from '@ikenxuan/amagi'
  *
- * const result = await douyinFetcher.fetchVideoWork({ aweme_id: '7123456789' }, cookie)
+ * const result = await douyinFetcher.parseWork({ aweme_id: '7123456789' }, cookie)
  * ```
  */
 export const douyinFetcher = {
-  // 作品
-  fetchVideoWork,
-  fetchImageAlbumWork,
-  fetchSlidesWork,
-  fetchTextWork,
   parseWork,
   fetchDanmakuList,
 
@@ -56,14 +51,11 @@ export const douyinFetcher = {
 
   // 搜索
   searchContent,
-  fetchSuggestWords,
 
   // 其他
   fetchMusicInfo,
   fetchLiveRoomInfo,
-  requestLoginQrcode,
   fetchEmojiList,
-  fetchDynamicEmojiList
 } as IDouyinFetcher
 
 /** 抖音 Fetcher 类型 */

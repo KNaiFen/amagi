@@ -8,9 +8,6 @@ import { mergeRequestConfig } from '../../../server/request-config'
 
 import {
   fetchEmojiList,
-  fetchLiveRoomInfo,
-  fetchUserProfile,
-  fetchUserWorkList,
   fetchVideoWork,
   fetchWorkComments
 } from './api'
@@ -35,9 +32,6 @@ export type { IBoundKuaishouFetcher, IKuaishouFetcher } from './types'
 export const kuaishouFetcher = {
   fetchVideoWork,
   fetchWorkComments,
-  fetchUserProfile,
-  fetchUserWorkList,
-  fetchLiveRoomInfo,
   fetchEmojiList
 } as IKuaishouFetcher
 
@@ -66,9 +60,6 @@ export function createBoundKuaishouFetcher (
   return {
     fetchVideoWork: (options, reqConfig?: RequestConfig) => fetchVideoWork(options, cookie, resolveRequestConfig(reqConfig)),
     fetchWorkComments: (options, reqConfig?: RequestConfig) => fetchWorkComments(options, cookie, resolveRequestConfig(reqConfig)),
-    fetchUserProfile: (options, reqConfig?: RequestConfig) => fetchUserProfile(options, cookie, resolveRequestConfig(reqConfig)),
-    fetchUserWorkList: (options, reqConfig?: RequestConfig) => fetchUserWorkList(options, cookie, resolveRequestConfig(reqConfig)),
-    fetchLiveRoomInfo: (options, reqConfig?: RequestConfig) => fetchLiveRoomInfo(options, cookie, resolveRequestConfig(reqConfig)),
     fetchEmojiList: (options, reqConfig?: RequestConfig) => fetchEmojiList(options, cookie, resolveRequestConfig(reqConfig))
   }
 }

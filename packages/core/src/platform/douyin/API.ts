@@ -382,24 +382,6 @@ class DouyinAPI {
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
-  /** 获取热点词数据 */
-  getSuggestWords (data: DouyinMethodOptionsWithoutMethodType['suggestWords']): string {
-    const baseUrl = 'https://www.douyin.com/aweme/v1/web/api/suggest_words/'
-    const params = {
-      ...this.getBaseParams(),
-      query: data.query,
-      business_id: '30088',
-      from_group_id: '7129543174929812767',
-      version_code: '170400',
-      version_name: '17.4.0',
-      screen_width: '1552',
-      screen_height: '970',
-      round_trip_time: '50',
-      webid: '7327957959955580467'
-    }
-    return `${baseUrl}?${buildQueryString(params)}`
-  }
-
   /** 获取搜索数据 */
   search (data: DouyinMethodOptionsWithoutMethodType['search']): string {
     const searchType = data.type ?? 'general'
@@ -492,45 +474,6 @@ class DouyinAPI {
     }
   }
 
-  /** 获取互动表情数据 */
-  getDynamicEmojiList (): string {
-    const baseUrl = 'https://www.douyin.com/aweme/v1/web/im/strategy/config'
-    const params = {
-      device_platform: 'webapp',
-      aid: '1128',
-      channel: 'channel_pc_web',
-      publish_video_strategy_type: '2',
-      app_id: '1128',
-      scenes: '[%22interactive_resources%22]',
-      pc_client_type: '1',
-      version_code: '170400',
-      version_name: '17.4.0',
-      cookie_enabled: 'true',
-      screen_width: '2328',
-      screen_height: '1310',
-      browser_language: 'zh-CN',
-      browser_platform: 'Win32',
-      browser_name: 'Chrome',
-      browser_version: '126.0.0.0',
-      browser_online: 'true',
-      engine_name: 'Blink',
-      engine_version: '126.0.0.0',
-      os_name: 'Windows',
-      os_version: '10',
-      cpu_core_num: '16',
-      device_memory: '8',
-      platform: 'PC',
-      downlink: '1.5',
-      effective_type: '4g',
-      round_trip_time: '350',
-      webid: '7347329698282833447',
-      msToken: douyinSign.Mstoken(116),
-      verifyFp: fp,
-      fp
-    }
-    return `${baseUrl}?${buildQueryString(params)}`
-  }
-
   /** 获取背景音乐数据 */
   getMusicInfo (data: DouyinMethodOptionsWithoutMethodType['musicInfo']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/music/detail/'
@@ -595,16 +538,6 @@ class DouyinAPI {
       msToken: douyinSign.Mstoken(116),
       verifyFp: fp,
       fp
-    }
-    return `${baseUrl}?${buildQueryString(params)}`
-  }
-
-  /** 申请登录二维码 */
-  getLoginQrcode (data: DouyinMethodOptionsWithoutMethodType['loginQrcode']): string {
-    const baseUrl = 'https://sso.douyin.com/get_qrcode/'
-    const params = {
-      verifyFp: data.verify_fp,
-      fp: data.verify_fp
     }
     return `${baseUrl}?${buildQueryString(params)}`
   }

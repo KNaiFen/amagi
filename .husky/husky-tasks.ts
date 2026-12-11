@@ -15,23 +15,24 @@ const updateTimestamp = (): void => {
   }
 }
 
+const ALLOWED_COMMIT_TYPES = [
+  'feat',
+  'fix',
+  'perf',
+  'revert',
+  'docs',
+  'style',
+  'chore',
+  'refactor',
+  'test',
+] as const
+
 /**
- * 校验提交信息格式是否符合 release-please 的 changelog 类型
+ * 校验提交信息格式是否符合约定的提交类型
  * @description 用于 commit-msg 钩子
  */
 const checkCommitType = (commitMsgFile: string): void => {
-  const configPath = path.resolve('.release-please-config.json')
-  if (!fs.existsSync(configPath)) {
-    console.error('⚠️ 未找到 .release-please-config.json，无法验证提交信息类型')
-    process.exit(1)
-  }
-
-  const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-  const allowedTypes: string[] = (config['changelog-sections'] ?? []).map((s: any) => s.type)
-  if (!allowedTypes.length) {
-    console.error('⚠️ .release-please-config.json 中未找到 changelog-sections')
-    process.exit(1)
-  }
+  const allowedTypes: readonly string[] = ALLOWED_COMMIT_TYPES
 
   const commitMsg = fs.readFileSync(commitMsgFile, 'utf-8').trim()
   

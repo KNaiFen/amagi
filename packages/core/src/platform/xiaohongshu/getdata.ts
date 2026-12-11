@@ -1,10 +1,11 @@
-import { logger } from 'amagi/model/logger'
+import { emitLogError, emitLogWarn } from 'amagi/model/events'
 import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
+import { createRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
 import { getXiaohongshuDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
-import { ErrorDetail } from 'amagi/types/NetworksConfigType'
-import { extractCreatorInfoFromHtml, extractXiaohongshuNoteDetailFromHtml } from 'amagi/validation/utils'
+import { xiaohongshuAPIErrorCode } from 'amagi/types/NetworksConfigType'
+import { extractXiaohongshuNoteDetailFromHtml } from 'amagi/validation/utils'
 import { AxiosRequestConfig } from 'axios'
 
 import { createXiaohongshuApiUrls } from './API'
@@ -45,25 +46,6 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
   const xiaohongshuApiUrls = createXiaohongshuApiUrls()
 
   switch (data.methodType) {
-    case 'homeFeed': {
-      const homeFeedData = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: xiaohongshuApiUrls.homeFeed(data).Url,
-        data: JSON.stringify(xiaohongshuApiUrls.homeFeed(data).Body),
-        headers: {
-          ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSPost(
-            xiaohongshuApiUrls.homeFeed(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web',
-            xiaohongshuApiUrls.homeFeed(data).Body
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
-        }
-      })
-      return homeFeedData
-    }
 
     case 'noteDetail': {
       const noteData = await GlobalGetData(data.methodType, {
@@ -87,7 +69,7 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
         return noteData
       }
 
-      logger.warn(`[Xiaohongshu] noteDetail API returned empty note_card for ${data.note_id}, falling back to HTML page`)
+      emitLogWarn(`[Xiaohongshu] noteDetail API returned empty note_card for ${data.note_id}, falling back to HTML page`)
       const noteDetailHtml = await GlobalGetData(`${data.methodType}:html`, {
         ...baseRequestConfig,
         method: 'GET',
@@ -138,60 +120,6 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
       return commentData
     }
 
-    case 'userProfile': {
-      const baseRequestConfig: AxiosRequestConfig = {
-        method: 'GET',
-        timeout: 10000,
-        ...requestConfig,
-        headers: {
-          ...defHeaders,
-          ...(requestConfig?.headers ?? {})
-        }
-      }
-
-      const userData = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: xiaohongshuApiUrls.userProfile(data).Url,
-        headers: {
-          ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSGet(
-            xiaohongshuApiUrls.userProfile(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web'
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
-        }
-      })
-      const pageData = extractCreatorInfoFromHtml(userData)
-
-      return {
-        code: 0,
-        data: pageData,
-        msg: 'success'
-      }
-    }
-
-    case 'userNoteList': {
-      const userNoteData = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        method: 'GET',
-        url: xiaohongshuApiUrls.userNoteList(data).Url,
-        headers: {
-          ...baseRequestConfig.headers,
-          'x-b3-traceid': xiaohongshuSign.generateXB3Traceid(),
-          'x-s': xiaohongshuSign.generateXSGet(
-            xiaohongshuApiUrls.userNoteList(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web'
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
-        }
-      })
-      return userNoteData
-    }
-
     case 'emojiList': {
       const baseRequestConfig: AxiosRequestConfig = {
         method: 'GET',
@@ -220,27 +148,8 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
       return emojiListData
     }
 
-    case 'searchNotes': {
-      const searchNoteData = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: xiaohongshuApiUrls.searchNotes(data).Url,
-        data: xiaohongshuApiUrls.searchNotes(data).Body,
-        headers: {
-          ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSPost(
-            xiaohongshuApiUrls.searchNotes(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web'
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
-        }
-      })
-      return searchNoteData
-    }
-
     default:
-      throw new Error(`Unknown Xiaohongshu API method: "${logger.red((data as any).methodType)}"`)
+      throw new Error(`Unknown Xiaohongshu API method: "${(data as any).methodType}"`)
   }
 }
 
@@ -248,43 +157,20 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
  * 全局数据获取函数
  */
 const GlobalGetData = async (methodType: string, config: AxiosRequestConfig) => {
+  const requestUrl = config.url ?? ''
   try {
     const response = await fetchData(config)
+    if (isNetworkErrorResult(response)) return unwrapNetworkError(response, methodType)
+    if (typeof response === 'string' && /<html\b[^>]*>/i.test(response)) return response
 
-    // 处理网络层错误（自动重试后仍失败）
-    if (isNetworkErrorResult(response)) {
-      const networkError = new Error(response.error.amagiError.errorDescription)
-      Object.assign(networkError, {
-        code: response.error.code,
-        data: null,
-        amagiError: { ...response.error.amagiError, requestType: methodType }
-      })
-      throw networkError
-    }
+    if (response?.code === 0) return response
 
-    if (typeof response === 'string' && /<html\b[^>]*>/i.test(response)) {
-      return response
-    }
-    if (response.code !== 0) {
-      throw new Error(`API request failed: ${response.data?.msg ?? response.msg ?? 'Unknown error'}, code: ${response.code}`)
-    }
-
-    return response
-  } catch (error: any) {
-    logger.error(`Xiaohongshu API request failed [${methodType}]:`, error.message)
-
-    const errorDetail: ErrorDetail = {
-      errorDescription: error.message ?? 'Unknown error',
-      requestType: methodType,
-      requestUrl: config.url ?? ''
-    }
-
-    return {
-      code: 500,
-      message: 'error',
-      data: null,
-      amagiError: errorDetail,
-      amagiMessage: `Xiaohongshu API request failed: ${error.message}`
-    }
+    const errorDescription = 'API request failed: ' + (response?.data?.msg ?? response?.msg ?? 'Unknown error') + ', code: ' + response?.code
+    emitLogError('Xiaohongshu API request failed [' + methodType + ']:', errorDescription)
+    return createRequestError(xiaohongshuAPIErrorCode.ILLEGAL_REQUEST, null, {
+      errorDescription, requestType: methodType, requestUrl
+    })
+  } catch (error) {
+    return normalizeUnknownError(error, methodType, requestUrl)
   }
 }

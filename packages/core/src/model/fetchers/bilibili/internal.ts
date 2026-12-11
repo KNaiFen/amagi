@@ -32,7 +32,7 @@ export async function fetchBilibiliInternal<T extends keyof BilibiliDataOptionsM
     const duration = Date.now() - startTime
 
     if (rawData.code !== 0) {
-      const errorMessage = rawData.message || 'B站数据获取失败'
+      const errorMessage = rawData.message || rawData.amagiError?.errorDescription || 'B站数据获取失败'
       emitApiError({
         platform: 'bilibili',
         methodType,
@@ -46,7 +46,8 @@ export async function fetchBilibiliInternal<T extends keyof BilibiliDataOptionsM
         requestType: methodType,
         requestUrl: undefined
       }
-      return createErrorResponse(amagiError, errorMessage, rawData.code, rawData)
+      const code = Number(rawData.code) || 500
+      return createErrorResponse(amagiError, errorMessage, code, rawData)
     }
 
     const result = createSuccessResponse(rawData, '获取成功', 200)

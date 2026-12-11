@@ -7,7 +7,7 @@ import { RequestConfig } from 'amagi/server'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 import { Result } from 'amagi/validation'
 
-import type { ConditionalReturnType, DouyinLiveRoomOptions, DouyinMusicOptions, DouyinQrcodeOptions, TypeMode } from '../types'
+import type { ConditionalReturnType, DouyinLiveRoomOptions, DouyinMusicOptions, TypeMode } from '../types'
 import { fetchDouyinInternal } from './internal'
 
 /**
@@ -53,26 +53,6 @@ export async function fetchLiveRoomInfo<M extends TypeMode = 'loose'> (
 }
 
 /**
- * 申请抖音登录二维码
- * @param options - 二维码参数
- * @param cookie - 抖音 Cookie (可选)
- * @param requestConfig - 请求配置 (可选)
- * @returns 二维码信息
- * @example
- * ```typescript
- * const result = await requestLoginQrcode({}, cookie)
- * console.log(result.data.qrcode) // 二维码图片
- * ```
- */
-export async function requestLoginQrcode<M extends TypeMode = 'loose'> (
-  options: DouyinQrcodeOptions,
-  cookie?: string,
-  requestConfig?: RequestConfig
-): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['loginQrcode'], M>>> {
-  return fetchDouyinInternal('loginQrcode', options, { cookie, requestConfig })
-}
-
-/**
  * 获取抖音表情列表
  * @param options - 请求选项 (可选)
  * @param options.typeMode - 类型模式: 'strict' 返回严格类型, 'loose' 返回 any
@@ -91,25 +71,4 @@ export async function fetchEmojiList<M extends TypeMode = 'loose'> (
   requestConfig?: RequestConfig
 ): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['emojiList'], M>>> {
   return fetchDouyinInternal('emojiList', {}, { cookie, requestConfig })
-}
-
-/**
- * 获取抖音动态表情列表
- * @param options - 请求选项 (可选)
- * @param options.typeMode - 类型模式: 'strict' 返回严格类型, 'loose' 返回 any
- * @param cookie - 抖音 Cookie (可选)
- * @param requestConfig - 请求配置 (可选)
- * @returns 动态表情列表数据
- * @example
- * ```typescript
- * const result = await fetchDynamicEmojiList({ typeMode: 'strict' }, cookie)
- * console.log(result.data) // 动态表情列表
- * ```
- */
-export async function fetchDynamicEmojiList<M extends TypeMode = 'loose'> (
-  options?: { typeMode?: M },
-  cookie?: string,
-  requestConfig?: RequestConfig
-): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['dynamicEmojiList'], M>>> {
-  return fetchDouyinInternal('dynamicEmojiList', {}, { cookie, requestConfig })
 }

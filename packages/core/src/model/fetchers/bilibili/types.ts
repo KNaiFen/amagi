@@ -40,20 +40,6 @@ export interface BilibiliCommentsOptions extends BaseRequestOptions {
   pn?: number
 }
 
-/** B站评论回复请求参数 */
-export interface BilibiliCommentRepliesOptions extends BaseRequestOptions {
-  /** 目标 ID，视频为 AV号，动态为动态ID */
-  oid: string
-  /** 评论区类型: 1=视频, 11=图文动态, 12=专栏, 17=纯文字动态 */
-  type: number
-  /** 根评论 rpid */
-  root: string
-  /** 获取数量 */
-  number?: number
-  /** 页码，从 1 开始 */
-  pn?: number
-}
-
 /** B站用户请求参数 */
 export interface BilibiliUserOptions extends BaseRequestOptions {
   /** 用户 UID (纯数字)，如 `438881796` */
@@ -106,22 +92,10 @@ export interface BilibiliAv2BvOptions extends BaseRequestOptions {
   avid: number
 }
 
-/** B站 BV 转 AV 请求参数 */
-export interface BilibiliBv2AvOptions extends BaseRequestOptions {
-  /** BV号，如 `BV1xx411c7mD` */
-  bvid: string
-}
-
 /** B站专栏请求参数 */
 export interface BilibiliArticleOptions extends BaseRequestOptions {
   /** 专栏 cv 号 (纯数字)，如 `12345678` */
   id: string
-}
-
-/** B站专栏卡片请求参数 */
-export interface BilibiliArticleCardOptions extends BaseRequestOptions {
-  /** 专栏 cv 号列表，单个字符串或数组 */
-  ids: string | string[]
 }
 
 /** B站弹幕请求参数 */
@@ -183,11 +157,6 @@ export interface IBilibiliFetcher {
    */
   fetchComments: MethodOverload<BilibiliCommentsOptions, BilibiliReturnTypeMap['comments']>
 
-  /**
-   * 获取B站指定评论的回复列表
-   */
-  fetchCommentReplies: MethodOverload<BilibiliCommentRepliesOptions, BilibiliReturnTypeMap['commentReplies']>
-
   // ==================== 用户相关 ====================
 
   /**
@@ -200,30 +169,12 @@ export interface IBilibiliFetcher {
    */
   fetchUserDynamicList: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userDynamicList']>
 
-  /**
-   * 获取B站用户空间详细信息
-   */
-  fetchUserSpaceInfo: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userSpaceInfo']>
-
-  /**
-   * 获取B站 UP 主总播放量
-   */
-  fetchUploaderTotalViews: MethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['uploaderTotalViews']>
-
   // ==================== 动态相关 ====================
 
   /**
    * 获取B站动态详情
    */
   fetchDynamicDetail: MethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicDetail']>
-
-  /**
-   * 获取B站动态卡片信息
-   * @deprecated v6.1.3 已废弃，B站官方已于 `2025-08-09` 删除原 `dynamic_svr` 接口。
-   * 调用将返回错误信息
-   * 计划于 v7.0.0 移除。
-   */
-  fetchDynamicCard: MethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicCard']>
 
   // ==================== 番剧相关 ====================
 
@@ -257,19 +208,9 @@ export interface IBilibiliFetcher {
   fetchArticleContent: MethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleContent']>
 
   /**
-   * 获取B站专栏卡片信息
-   */
-  fetchArticleCards: MethodOverload<BilibiliArticleCardOptions, BilibiliReturnTypeMap['articleCards']>
-
-  /**
    * 获取B站专栏文章基本信息
    */
   fetchArticleInfo: MethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleInfo']>
-
-  /**
-   * 获取B站文集基本信息
-   */
-  fetchArticleListInfo: MethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleListInfo']>
 
   // ==================== 登录认证相关 ====================
 
@@ -304,11 +245,6 @@ export interface IBilibiliFetcher {
    * 将 AV 号转换为 BV 号
    */
   convertAvToBv: MethodOverload<BilibiliAv2BvOptions, BilibiliReturnTypeMap['avToBv']>
-
-  /**
-   * 将 BV 号转换为 AV 号
-   */
-  convertBvToAv: MethodOverload<BilibiliBv2AvOptions, BilibiliReturnTypeMap['bvToAv']>
 
   /**
    * 获取B站表情包列表

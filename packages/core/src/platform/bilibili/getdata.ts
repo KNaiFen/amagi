@@ -4,13 +4,13 @@
  * 提供 B站各类数据的获取功能，包括视频、评论、用户、番剧等
  *
  * 注意：为避免循环依赖，此文件直接从具体模块导入，而不是从平台 index 文件导入
- * 循环依赖链：DataFetchers → getdata → platform/bilibili → DataFetchers
  *
  * @module platform/bilibili/getdata
  */
 
-import { logger } from 'amagi/model/logger'
+import { emitLogError, emitLogInfo, emitLogWarn } from 'amagi/model/events'
 import { fetchData, getHeadersAndData, isNetworkErrorResult } from 'amagi/model/networks'
+import { createRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
 import { getBilibiliDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import {
@@ -22,7 +22,7 @@ import { AxiosRequestConfig } from 'axios'
 
 import { bilibiliApiUrls } from './API'
 import { qtparam } from './qtparam'
-import { av2bv, bv2av } from './sign/bv2av'
+import { av2bv } from './sign/bv2av'
 import { parseDmSegMobileReply } from './sign/danmaku_proto'
 import { wbi_sign } from './sign/wbi'
 
@@ -77,7 +77,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
       })
 
       if (checkStatusRes.data === null) {
-        logger.error('评论区未开放')
+        emitLogError('评论区未开放')
         return {
           code: 404,
           message: '评论区未开放',
@@ -119,7 +119,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
         requestCount++
 
         if (isEnd || currentComments.length === 0 || !nextPaginationStr) {
-          logger.info('已到达评论末尾或无更多评论')
+          emitLogInfo('已到达评论末尾或无更多评论')
           break
         }
       }
@@ -132,13 +132,6 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
         }
       }
       return finalResponse
-    }
-
-    case 'commentReplies': {
-      return await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getCommentReplies(data)
-      })
     }
 
     case 'emojiList': {
@@ -218,31 +211,11 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
       return result
     }
 
-    case 'dynamicCard': {
-      return {
-        code: -404,
-        message: '接口已停用：B站官方已于 `2025-08-09` 删除 dynamic_svr 接口，fetchDynamicCard 方法已废弃，调用讲返回错误信息',
-        ttl: 1,
-        data: null
-      }
-    }
-
     case 'userCard': {
       const { host_mid } = data
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         url: bilibiliApiUrls.getUserCard({ host_mid })
-      })
-      return result
-    }
-
-    case 'userSpaceInfo': {
-      const baseUrl = bilibiliApiUrls.getUserSpaceInfo({ host_mid: data.host_mid })
-      const wbiSignQuery = await wbi_sign(baseUrl, baseRequestConfig.headers?.cookie)
-
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getUserSpaceInfo({ host_mid: data.host_mid }) + wbiSignQuery
       })
       return result
     }
@@ -272,20 +245,19 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
     }
 
     case 'qrcodeStatus': {
+      const url = bilibiliApiUrls.getQrcodeStatus({ qrcode_key: data.qrcode_key })
       try {
         const result = await getHeadersAndData<BiliCheckQrcode>({
           ...baseRequestConfig,
-          url: bilibiliApiUrls.getQrcodeStatus({ qrcode_key: data.qrcode_key })
+          url
         })
 
-        if (isNetworkErrorResult(result)) {
-          const networkError = new Error(result.error.amagiError.errorDescription)
-          Object.assign(networkError, {
-            code: result.error.code,
-            data: null,
-            amagiError: { ...result.error.amagiError, requestType: data.methodType }
+        if (isNetworkErrorResult(result)) return unwrapNetworkError(result, data.methodType)
+
+        if (!result.data || typeof result.data !== 'object') {
+          return createRequestError(amagiAPIErrorCode.UNKNOWN, result.data, {
+            errorDescription: '二维码状态接口返回内容格式异常', requestType: data.methodType, requestUrl: url
           })
-          throw networkError
         }
 
         if (result.data.code !== 0) {
@@ -293,7 +265,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
           const Err: ErrorDetail = {
             errorDescription: `获取响应数据失败！原因：${errorMessage}！`,
             requestType: data.methodType,
-            requestUrl: bilibiliApiUrls.getQrcodeStatus({ qrcode_key: data.qrcode_key })
+            requestUrl: url
           }
           return {
             code: result.data.code,
@@ -311,18 +283,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
           message: '0'
         }
       } catch (error) {
-        if (error && typeof error === 'object') {
-          return error
-        }
-        return {
-          code: amagiAPIErrorCode.UNKNOWN,
-          data: (error as any).data,
-          amagiError: {
-            errorDescription: '未知错误',
-            requestType: data.methodType,
-            requestUrl: bilibiliApiUrls.getQrcodeStatus({ qrcode_key: data.qrcode_key })
-          }
-        }
+        return normalizeUnknownError(error, data.methodType, url)
       }
     }
 
@@ -330,14 +291,6 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         url: bilibiliApiUrls.getLoginStatus()
-      })
-      return result
-    }
-
-    case 'uploaderTotalViews': {
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getUploaderTotalViews({ host_mid: data.host_mid })
       })
       return result
     }
@@ -353,17 +306,6 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
       }
     }
 
-    case 'bvToAv': {
-      const result = 'av' + bv2av(data.bvid)
-      return {
-        code: 0,
-        message: 'success',
-        data: {
-          aid: result
-        }
-      }
-    }
-
     case 'articleContent': {
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
@@ -372,26 +314,10 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
       return result
     }
 
-    case 'articleCards': {
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getArticleCards({ ids: data.ids })
-      })
-      return result
-    }
-
     case 'articleInfo': {
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
         url: bilibiliApiUrls.getArticleInfo({ id: data.id })
-      })
-      return result
-    }
-
-    case 'articleListInfo': {
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: bilibiliApiUrls.getArticleListInfo({ id: data.id })
       })
       return result
     }
@@ -425,15 +351,7 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
           responseType: 'arraybuffer'
         })
 
-        if (isNetworkErrorResult(response)) {
-          const networkError = new Error(response.error.amagiError.errorDescription)
-          Object.assign(networkError, {
-            code: response.error.code,
-            data: null,
-            amagiError: { ...response.error.amagiError, requestType: data.methodType }
-          })
-          throw networkError
-        }
+        if (isNetworkErrorResult(response)) return unwrapNetworkError(response, data.methodType)
 
         const danmakuData = parseDmSegMobileReply(response)
 
@@ -445,24 +363,12 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
           }
         }
       } catch (error) {
-        if (error && typeof error === 'object' && 'code' in error) {
-          return error
-        }
-        const Err: ErrorDetail = {
-          errorDescription: `获取弹幕数据失败：${error instanceof Error ? error.message : '未知错误'}`,
-          requestType: data.methodType,
-          requestUrl: url
-        }
-        return {
-          code: amagiAPIErrorCode.UNKNOWN,
-          data: null,
-          amagiError: Err
-        }
+        return normalizeUnknownError(error, data.methodType, url)
       }
     }
 
     default:
-      logger.warn(`未知的B站数据接口：「${logger.red((data as any).methodType)}」`)
+      emitLogWarn(`未知的B站数据接口：「${(data as any).methodType}」`)
       return null
   }
 }
@@ -472,104 +378,39 @@ export const fetchBilibili = async <T extends keyof BilibiliDataOptionsMap> (
  *
  * @param type - 请求类型
  * @param options - 网络请求配置
- * @param retryCount - 重试次数
  * @returns 返回数据或错误详情
  */
-const GlobalGetData = async (type: string, options: AxiosRequestConfig, retryCount = 0): Promise<any | ErrorDetail> => {
-  const MAX_RETRIES = 3
-  let warningMessage = ''
+const GlobalGetData = async (type: string, options: AxiosRequestConfig) => {
+  const requestUrl = options.url ?? ''
   try {
     const result = await fetchData(options)
+    if (isNetworkErrorResult(result)) return unwrapNetworkError(result, type)
 
-    // 处理网络层错误（自动重试后仍失败）
-    if (isNetworkErrorResult(result)) {
-      const networkError = new Error(result.error.amagiError.errorDescription)
-      Object.assign(networkError, {
-        code: result.error.code,
-        data: null,
-        amagiError: { ...result.error.amagiError, requestType: type }
+    if (result === null || result === undefined || typeof result !== 'object' || Array.isArray(result)) {
+      const reason = result == null || result === ''
+        ? '接口返回内容为空，你的B站ck可能已经失效！'
+        : '接口返回内容格式异常'
+      const amagiMessage = '获取响应数据失败！原因：' + reason
+      emitLogWarn(amagiMessage)
+      return createRequestError(bilibiliAPIErrorCode.RISK_CONTROL_FAILED, result, {
+        errorDescription: amagiMessage, requestType: type, requestUrl
       })
-      throw networkError
     }
 
-    if (!result || result === '') {
-      const Err: ErrorDetail = {
-        errorDescription: '获取响应数据失败！接口返回内容为空，你的B站ck可能已经失效！',
-        requestType: type ?? '未知请求类型',
-        requestUrl: options.url!
-      }
+    const payload = 'data' in result ? result.data : result.result
+    const hasPayload = payload != null && (typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length > 0)
+    if (result.code === 0 && hasPayload) return result
 
-      warningMessage = `
-      获取响应数据失败！原因：${logger.yellow('接口返回内容为空，你的B站ck可能已经失效！')}
-      请求类型：「${type}」
-      请求URL：${options.url}
-      `
-      logger.warn(warningMessage)
-      const riskError = new Error(Err.errorDescription)
-      Object.assign(riskError, {
-        code: bilibiliAPIErrorCode.RISK_CONTROL_FAILED,
-        data: result,
-        amagiError: Err
-      })
-      throw riskError
-    }
-
-    const payload = 'data' in result
-      ? result.data
-      : ('result' in result ? result.result : undefined)
-    const hasPayload = payload !== null && payload !== undefined
-    const isEmptyObjectPayload = typeof payload === 'object' &&
-      !Array.isArray(payload) &&
-      Object.keys(payload).length === 0
-
-    if (result.code !== 0 || (!hasPayload || isEmptyObjectPayload)) {
-      // 如果是-412错误且未超过重试次数，则自动重试
-      if (result.code === -412 && retryCount < MAX_RETRIES) {
-        return await GlobalGetData(type, options, retryCount + 1)
-      }
-
-      const errorMessage =
-        (bilibiliErrorCodeMap[result.code as keyof typeof bilibiliErrorCodeMap]) ||
-        (isEmptyObjectPayload && '请求成功但无返回内容') ||
-        (result.message ?? '未知错误')
-      const Err: ErrorDetail = {
-        errorDescription: `获取响应数据失败！原因：${errorMessage}！`,
-        requestType: type ?? '未知请求类型',
-        requestUrl: options.url!,
-        responseCode: result.code
-      }
-      warningMessage = `
-      获取响应数据失败！原因：${logger.yellow(errorMessage)}
-      错误代码：${result.code}
-      请求类型：「${type}」
-      请求URL：${options.url}
-      `
-      logger.warn(warningMessage)
-      const apiError = new Error(Err.errorDescription)
-      Object.assign(apiError, {
-        code: result.code,
-        data: result,
-        amagiError: Err
-      })
-      throw apiError
-    }
-
-    return result
+    const responseCode = result.code
+    const errorMessage = bilibiliErrorCodeMap[responseCode as keyof typeof bilibiliErrorCodeMap] ||
+      (responseCode === 0 ? '请求成功但无返回内容' : (result.message ?? '未知错误'))
+    const amagiMessage = '获取响应数据失败！原因：' + errorMessage + '！'
+    emitLogWarn(amagiMessage, { requestType: type, requestUrl, responseCode })
+    return createRequestError(responseCode || amagiAPIErrorCode.UNKNOWN, result, {
+      errorDescription: amagiMessage, requestType: type, requestUrl, responseCode
+    })
   } catch (error) {
-    if (error && typeof error === 'object') {
-      const err = error as ErrorDetail
-      return { ...err, amagiMessage: warningMessage }
-    }
-    return {
-      code: amagiAPIErrorCode.UNKNOWN,
-      data: (error as any).data,
-      amagiError: {
-        errorDescription: '未知错误',
-        requestType: type,
-        requestUrl: options.url
-      },
-      amagiMessage: warningMessage
-    }
+    return normalizeUnknownError(error, type, requestUrl)
   }
 }
 

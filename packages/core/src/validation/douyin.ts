@@ -13,7 +13,7 @@ import { smartPositiveInteger } from './utils'
 
 /** 作品参数验证 */
 export const DouyinWorkParamsSchema: zod.ZodType<DouyinMethodOptionsMap['WorkParams']> = zod.object({
-  methodType: zod.enum(['videoWork', 'imageAlbumWork', 'slidesWork', 'parseWork', 'textWork'], {
+  methodType: zod.enum(['parseWork'], {
     error: '方法类型必须是指定的枚举值之一'
   }),
   aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' })
@@ -25,14 +25,6 @@ export const DouyinCommentParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Comm
   aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
   number: smartPositiveInteger('评论数量必须是正整数').optional().default(50),
   cursor: zod.coerce.number({ error: '游标必须是数字' }).int({ error: '游标必须是整数' }).min(0, { error: '游标不能小于0' }).default(0).optional()
-})
-
-/** 热点词参数验证 */
-export const DouyinHotWordsParamsSchema: zod.ZodType<DouyinMethodOptionsMap['HotWordsParams']> = zod.object({
-  methodType: zod.literal('suggestWords', {
-    error: '方法类型必须是"suggestWords"'
-  }),
-  query: zod.string({ error: '搜索词必须是字符串' }).min(1, { error: '搜索词不能为空' })
 })
 
 /** 搜索参数验证 */
@@ -90,20 +82,9 @@ export const DouyinLiveRoomParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Liv
   room_id: zod.string({ error: '直播间ID必须是字符串' }).min(1, { error: '直播间ID不能为空' })
 })
 
-/** 二维码参数验证 */
-export const DouyinQrcodeParamsSchema: zod.ZodType<DouyinMethodOptionsMap['QrcodeParams']> = zod.object({
-  methodType: zod.literal('loginQrcode', { error: '方法类型必须是"loginQrcode"' }),
-  verify_fp: zod.string({ error: 'fp指纹必须是字符串' }).min(1, { error: 'fp指纹不能为空' })
-})
-
 /** 表情列表参数验证 */
 export const DouyinEmojiListParamsSchema: zod.ZodType<DouyinMethodOptionsMap['EmojiListParams']> = zod.object({
   methodType: zod.literal('emojiList', { error: '方法类型必须是"emojiList"' })
-})
-
-/** 动态表情参数验证 */
-export const DouyinEmojiProParamsSchema: zod.ZodType<DouyinMethodOptionsMap['EmojiProParams']> = zod.object({
-  methodType: zod.literal('dynamicEmojiList', { error: '方法类型必须是"dynamicEmojiList"' })
 })
 
 /** 弹幕参数验证 */
@@ -139,48 +120,18 @@ export const DouyinDanmakuParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Danm
 
 /** 抖音参数验证模式映射 */
 export const DouyinValidationSchemas = {
-  textWork: DouyinWorkParamsSchema,
   parseWork: DouyinWorkParamsSchema,
-  videoWork: DouyinWorkParamsSchema,
-  imageAlbumWork: DouyinWorkParamsSchema,
-  slidesWork: DouyinWorkParamsSchema,
   comments: DouyinCommentParamsSchema,
   userProfile: DouyinUserParamsSchema,
   userVideoList: DouyinUserListParamsSchema,
   userFavoriteList: DouyinUserListParamsSchema,
   userRecommendList: DouyinUserListParamsSchema,
-  suggestWords: DouyinHotWordsParamsSchema,
   search: DouyinSearchParamsSchema,
   musicInfo: DouyinMusicParamsSchema,
   liveRoomInfo: DouyinLiveRoomParamsSchema,
-  loginQrcode: DouyinQrcodeParamsSchema,
   emojiList: DouyinEmojiListParamsSchema,
-  dynamicEmojiList: DouyinEmojiProParamsSchema,
   commentReplies: DouyinCommentReplyParamsSchema,
   danmakuList: DouyinDanmakuParamsSchema
-} as const
-
-/** 抖音方法路由映射 */
-export const DouyinMethodRoutes = {
-  parseWork: '/fetch_one_work',
-  textWork: '/fetch_one_work',
-  videoWork: '/fetch_one_work',
-  imageAlbumWork: '/fetch_one_work',
-  slidesWork: '/fetch_one_work',
-  comments: '/fetch_work_comments',
-  commentReplies: '/fetch_video_comment_replies',
-  userProfile: '/fetch_user_info',
-  userVideoList: '/fetch_user_post_videos',
-  userFavoriteList: '/fetch_user_favorite_list',
-  userRecommendList: '/fetch_user_recommend_list',
-  search: '/fetch_search_info',
-  suggestWords: '/fetch_suggest_words',
-  musicInfo: '/fetch_music_work',
-  emojiList: '/fetch_emoji_list',
-  dynamicEmojiList: '/fetch_emoji_pro_list',
-  liveRoomInfo: '/fetch_user_live_videos',
-  danmakuList: '/fetch_work_danmaku',
-  loginQrcode: '/fetch_login_qrcode'
 } as const
 
 /** 抖音方法类型 */

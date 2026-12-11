@@ -68,25 +68,9 @@ export interface BilibiliMethodOptionsMap {
     web_location?: string
   }
 
-  /** 获取指定评论的回复 */
-  CommentReplyParams: {
-    methodType: 'commentReplies'
-    /** 评论区类型代码，详见 [评论区类型代码](https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/comment/readme.md#%E8%AF%84%E8%AE%BA%E5%8C%BA%E7%B1%BB%E5%9E%8B%E4%BB%A3%E7%A0%81) */
-    type: CommentType
-    /** 目标评论区 ID，也就是AV号去除前缀后的内容 */
-    oid: string
-    /** 根评论ID */
-    root: string
-    /**
-     * 获取的评论数量，默认20
-     * @defaultValue 20
-     */
-    number?: number
-  }
-
   /** 获取用户相关数据 */
   UserParams: {
-    methodType: 'userCard' | 'userDynamicList' | 'uploaderTotalViews' | 'userSpaceInfo'
+    methodType: 'userCard' | 'userDynamicList'
     /** UP主UID */
     host_mid: number
     /** 与网页请求一致的时区偏移 */
@@ -99,7 +83,7 @@ export interface BilibiliMethodOptionsMap {
 
   /** 获取动态数据 */
   DynamicParams: {
-    methodType: 'dynamicDetail' | 'dynamicCard'
+    methodType: 'dynamicDetail'
     /** 动态ID */
     dynamic_id: string
   }
@@ -151,13 +135,6 @@ export interface BilibiliMethodOptionsMap {
     methodType: 'loginQrcode'
   }
 
-  /** BV号转AV号 */
-  Bv2AvParams: {
-    methodType: 'bvToAv'
-    /** 视频BV号 */
-    bvid: string
-  }
-
   /** AV号转BV号 */
   Av2BvParams: {
     methodType: 'avToBv'
@@ -177,17 +154,6 @@ export interface BilibiliMethodOptionsMap {
     id: string
   }
 
-  /** 获取专栏显示卡片信息 */
-  ArticleCardParams: {
-    methodType: 'articleCards'
-    /**
-     * 被查询的 id 列表
-     * 可传视频 **完整** AV/BV 号, 专栏 CV 号, 直播间长短 lv 号
-     * API Docs {@link https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/article/card.md#获取专栏显示卡片信息}
-     */
-    ids: string[] | string
-  }
-
   /** 获取专栏文章基本信息 */
   ArticleInfoParams: {
     methodType: 'articleInfo'
@@ -196,18 +162,6 @@ export interface BilibiliMethodOptionsMap {
      * 如：{@link https://www.bilibili.com/read/cv43496899/?jump_opus=1}
      * 43496899 就是专栏ID
      * API Docs {@link https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/article/view.md#获取专栏文章基本信息}
-     */
-    id: string
-  }
-
-  /** 获取文集基本信息 */
-  ColumnInfoParams: {
-    methodType: 'articleListInfo'
-    /**
-     * 文集rlid
-     * 如：{@link https://www.bilibili.com/read/cv208340/?jump_opus=1}
-     * 208340 就是文集rlid
-     * API Docs {@link https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/article/articles.md#获取文集基本信息}
      */
     id: string
   }
@@ -255,7 +209,7 @@ export interface BilibiliMethodOptionsMap {
 /**
  * 评论区类型枚举
  *
- * 对应 CommentParams.type 与 CommentReplyParams.type
+ * 对应 CommentParams.type
  * @see https://github.com/SocialSisterYi/bilibili-API-collect/blob/master/docs/comment/readme.md#评论区类型代码
  */
 export enum CommentType {
@@ -314,27 +268,20 @@ export type BilibiliMethodOptMap = {
   videoInfo: BilibiliMethodOptionsMap['VideoInfoParams']
   videoStream: BilibiliMethodOptionsMap['VideoStreamParams']
   comments: BilibiliMethodOptionsMap['CommentParams']
-  commentReplies: BilibiliMethodOptionsMap['CommentReplyParams']
   userCard: BilibiliMethodOptionsMap['UserParams']
   userDynamicList: BilibiliMethodOptionsMap['UserParams']
-  userSpaceInfo: BilibiliMethodOptionsMap['UserParams']
-  uploaderTotalViews: BilibiliMethodOptionsMap['UserParams']
   emojiList: BilibiliMethodOptionsMap['EmojiParams']
   bangumiInfo: BilibiliMethodOptionsMap['BangumiInfoParams']
   bangumiStream: BilibiliMethodOptionsMap['BangumiStreamParams']
   dynamicDetail: BilibiliMethodOptionsMap['DynamicParams']
-  dynamicCard: BilibiliMethodOptionsMap['DynamicParams']
   liveRoomInfo: BilibiliMethodOptionsMap['LiveRoomParams']
   liveRoomInit: BilibiliMethodOptionsMap['LiveRoomParams']
   loginStatus: BilibiliMethodOptionsMap['LoginBaseInfoParams']
   loginQrcode: BilibiliMethodOptionsMap['GetQrcodeParams']
   qrcodeStatus: BilibiliMethodOptionsMap['QrcodeParams']
   avToBv: BilibiliMethodOptionsMap['Av2BvParams']
-  bvToAv: BilibiliMethodOptionsMap['Bv2AvParams']
   articleContent: BilibiliMethodOptionsMap['ArticleParams']
-  articleCards: BilibiliMethodOptionsMap['ArticleCardParams']
   articleInfo: BilibiliMethodOptionsMap['ArticleInfoParams']
-  articleListInfo: BilibiliMethodOptionsMap['ColumnInfoParams']
   captchaFromVoucher: BilibiliMethodOptionsMap['ApplyVoucherCaptchaParams']
   validateCaptcha: BilibiliMethodOptionsMap['ValidateCaptchaParams']
   videoDanmaku: BilibiliMethodOptionsMap['DanmakuParams']

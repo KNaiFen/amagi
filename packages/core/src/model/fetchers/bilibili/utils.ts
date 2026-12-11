@@ -7,7 +7,7 @@ import { RequestConfig } from 'amagi/server'
 import { BilibiliReturnTypeMap } from 'amagi/types/ReturnDataType/Bilibili'
 import { Result } from 'amagi/validation'
 
-import type { BilibiliAv2BvOptions, BilibiliBv2AvOptions, ConditionalReturnType, TypeMode } from '../types'
+import type { BilibiliAv2BvOptions, ConditionalReturnType, TypeMode } from '../types'
 import { fetchBilibiliInternal } from './internal'
 
 /**
@@ -29,27 +29,6 @@ export async function convertAvToBv<M extends TypeMode = 'loose'> (
   requestConfig?: RequestConfig
 ): Promise<Result<ConditionalReturnType<BilibiliReturnTypeMap['avToBv'], M>>> {
   return fetchBilibiliInternal('avToBv', options, { cookie, requestConfig })
-}
-
-/**
- * 将 BV 号转换为 AV 号
- * @param options - 转换参数
- * @param options.bvid - BV 号 (字符串)
- * @param cookie - B站 Cookie (可选)
- * @param requestConfig - 请求配置 (可选)
- * @returns 转换后的 AV 号
- * @example
- * ```typescript
- * const result = await convertBvToAv({ bvid: 'BV17x411w7KC' }, cookie)
- * console.log(result.data.aid) // 170001
- * ```
- */
-export async function convertBvToAv<M extends TypeMode = 'loose'> (
-  options: BilibiliBv2AvOptions,
-  cookie?: string,
-  requestConfig?: RequestConfig
-): Promise<Result<ConditionalReturnType<BilibiliReturnTypeMap['bvToAv'], M>>> {
-  return fetchBilibiliInternal('bvToAv', options, { cookie, requestConfig })
 }
 
 /**

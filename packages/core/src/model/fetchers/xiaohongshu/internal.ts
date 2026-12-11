@@ -4,27 +4,12 @@
  */
 
 import { emitApiError, emitApiSuccess } from 'amagi/model/events'
-import { SearchNoteType, SearchSortType } from 'amagi/platform/xiaohongshu/API'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
 import { xiaohongshuAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { createErrorResponse, createSuccessResponse, Result, validateXiaohongshuParams } from 'amagi/validation'
 
 import { XiaohongshuData } from '../../../platform/xiaohongshu/getdata'
 import type { FetcherConfig } from '../types'
-
-/**
- * 搜索排序类型映射
- */
-export const sortTypeMapping: Record<string, SearchSortType> = {
-  general: SearchSortType.GENERAL,
-  time_descending: SearchSortType.LATEST,
-  popularity_descending: SearchSortType.MOST_POPULAR
-}
-
-/**
- * 搜索笔记类型
- */
-export { SearchNoteType }
 
 /**
  * 小红书 API 内部调用函数

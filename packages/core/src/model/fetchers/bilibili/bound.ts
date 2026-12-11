@@ -9,21 +9,18 @@ import { Result } from 'amagi/validation'
 
 import type { BoundMethodOverload, BoundNoParamMethodOverload } from '../shared/overload-types'
 import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
-import { fetchArticleCards, fetchArticleContent, fetchArticleInfo, fetchArticleListInfo } from './article'
+import { fetchArticleContent, fetchArticleInfo } from './article'
 import { checkQrcodeStatus, fetchLoginStatus, requestCaptchaFromVoucher, requestLoginQrcode, validateCaptchaResult } from './auth'
 import { fetchBangumiInfo, fetchBangumiStreamUrl } from './bangumi'
-import { fetchCommentReplies, fetchComments } from './comment'
-import { fetchDynamicCard, fetchDynamicDetail } from './dynamic'
+import { fetchComments } from './comment'
+import { fetchDynamicDetail } from './dynamic'
 import { fetchLiveRoomInfo, fetchLiveRoomInitInfo } from './live'
 import type {
   BilibiliApplyCaptchaOptions,
-  BilibiliArticleCardOptions,
   BilibiliArticleOptions,
   BilibiliAv2BvOptions,
   BilibiliBangumiInfoOptions,
   BilibiliBangumiStreamOptions,
-  BilibiliBv2AvOptions,
-  BilibiliCommentRepliesOptions,
   BilibiliCommentsOptions,
   BilibiliDanmakuOptions,
   BilibiliDynamicOptions,
@@ -34,8 +31,8 @@ import type {
   BilibiliVideoInfoOptions,
   BilibiliVideoStreamOptions
 } from './types'
-import { fetchUploaderTotalViews, fetchUserCard, fetchUserDynamicList, fetchUserSpaceInfo } from './user'
-import { convertAvToBv, convertBvToAv, fetchEmojiList } from './utils'
+import { fetchUserCard, fetchUserDynamicList } from './user'
+import { convertAvToBv, fetchEmojiList } from './utils'
 import { fetchVideoDanmaku, fetchVideoInfo, fetchVideoStreamUrl } from './video'
 
 /**
@@ -59,9 +56,6 @@ export interface IBoundBilibiliFetcher {
   /** 获取B站视频/动态评论列表 */
   fetchComments: BoundMethodOverload<BilibiliCommentsOptions, BilibiliReturnTypeMap['comments']>
 
-  /** 获取B站指定评论的回复列表 */
-  fetchCommentReplies: BoundMethodOverload<BilibiliCommentRepliesOptions, BilibiliReturnTypeMap['commentReplies']>
-
   // ==================== 用户相关 ====================
 
   /** 获取B站用户名片信息 */
@@ -70,24 +64,10 @@ export interface IBoundBilibiliFetcher {
   /** 获取B站用户动态列表 */
   fetchUserDynamicList: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userDynamicList']>
 
-  /** 获取B站用户空间详细信息 */
-  fetchUserSpaceInfo: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['userSpaceInfo']>
-
-  /** 获取B站 UP 主总播放量 */
-  fetchUploaderTotalViews: BoundMethodOverload<BilibiliUserOptions, BilibiliReturnTypeMap['uploaderTotalViews']>
-
   // ==================== 动态相关 ====================
 
   /** 获取B站动态详情 */
   fetchDynamicDetail: BoundMethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicDetail']>
-
-  /**
-   * 获取B站动态卡片信息
-   * @deprecated v6.1.3 已废弃，B站官方已于 `2025-08-09` 删除原 `dynamic_svr` 接口。
-   * 调用将返回错误信息
-   * 计划于 v7.0.0 移除。
-   */
-  fetchDynamicCard: BoundMethodOverload<BilibiliDynamicOptions, BilibiliReturnTypeMap['dynamicCard']>
 
   // ==================== 番剧相关 ====================
 
@@ -110,14 +90,8 @@ export interface IBoundBilibiliFetcher {
   /** 获取B站专栏正文内容 */
   fetchArticleContent: BoundMethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleContent']>
 
-  /** 获取B站专栏卡片信息 */
-  fetchArticleCards: BoundMethodOverload<BilibiliArticleCardOptions, BilibiliReturnTypeMap['articleCards']>
-
   /** 获取B站专栏文章基本信息 */
   fetchArticleInfo: BoundMethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleInfo']>
-
-  /** 获取B站文集基本信息 */
-  fetchArticleListInfo: BoundMethodOverload<BilibiliArticleOptions, BilibiliReturnTypeMap['articleListInfo']>
 
   // ==================== 登录认证相关 ====================
 
@@ -140,9 +114,6 @@ export interface IBoundBilibiliFetcher {
 
   /** 将 AV 号转换为 BV 号 */
   convertAvToBv: BoundMethodOverload<BilibiliAv2BvOptions, BilibiliReturnTypeMap['avToBv']>
-
-  /** 将 BV 号转换为 AV 号 */
-  convertBvToAv: BoundMethodOverload<BilibiliBv2AvOptions, BilibiliReturnTypeMap['bvToAv']>
 
   /** 获取B站表情包列表 */
   fetchEmojiList: BoundNoParamMethodOverload<BilibiliReturnTypeMap['emojiList']>
@@ -173,18 +144,13 @@ export function createBoundBilibiliFetcher (
 
     // 评论
     fetchComments: (options) => fetchComments(options, cookie, requestConfig),
-    fetchCommentReplies: (options) => fetchCommentReplies(options, cookie, requestConfig),
 
     // 用户
     fetchUserCard: (options) => fetchUserCard(options, cookie, requestConfig),
     fetchUserDynamicList: (options) => fetchUserDynamicList(options, cookie, requestConfig),
-    fetchUserSpaceInfo: (options) => fetchUserSpaceInfo(options, cookie, requestConfig),
-    fetchUploaderTotalViews: (options) => fetchUploaderTotalViews(options, cookie, requestConfig),
 
     // 动态
     fetchDynamicDetail: (options) => fetchDynamicDetail(options, cookie, requestConfig),
-    /** @deprecated v6.1.3 已废弃，调用将返回错误信息 */
-    fetchDynamicCard: (options) => fetchDynamicCard(options, cookie, requestConfig),
 
     // 番剧
     fetchBangumiInfo: (options) => fetchBangumiInfo(options, cookie, requestConfig),
@@ -196,9 +162,7 @@ export function createBoundBilibiliFetcher (
 
     // 专栏
     fetchArticleContent: (options) => fetchArticleContent(options, cookie, requestConfig),
-    fetchArticleCards: (options) => fetchArticleCards(options, cookie, requestConfig),
     fetchArticleInfo: (options) => fetchArticleInfo(options, cookie, requestConfig),
-    fetchArticleListInfo: (options) => fetchArticleListInfo(options, cookie, requestConfig),
 
     // 登录
     fetchLoginStatus: (options) => fetchLoginStatus(options, cookie, requestConfig),
@@ -209,7 +173,6 @@ export function createBoundBilibiliFetcher (
 
     // 工具
     convertAvToBv: (options) => convertAvToBv(options, cookie, requestConfig),
-    convertBvToAv: (options) => convertBvToAv(options, cookie, requestConfig),
     fetchEmojiList: (options) => fetchEmojiList(options, cookie, requestConfig)
   }
 }

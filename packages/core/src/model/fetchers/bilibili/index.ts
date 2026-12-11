@@ -4,15 +4,15 @@
  */
 
 // 导入所有函数用于组装 fetcher 对象
-import { fetchArticleCards, fetchArticleContent, fetchArticleInfo, fetchArticleListInfo } from './article'
+import { fetchArticleContent, fetchArticleInfo } from './article'
 import { checkQrcodeStatus, fetchLoginStatus, requestCaptchaFromVoucher, requestLoginQrcode, validateCaptchaResult } from './auth'
 import { fetchBangumiInfo, fetchBangumiStreamUrl } from './bangumi'
-import { fetchCommentReplies, fetchComments } from './comment'
-import { fetchDynamicCard, fetchDynamicDetail } from './dynamic'
+import { fetchComments } from './comment'
+import { fetchDynamicDetail } from './dynamic'
 import { fetchLiveRoomInfo, fetchLiveRoomInitInfo } from './live'
 import type { IBilibiliFetcher } from './types'
-import { fetchUploaderTotalViews, fetchUserCard, fetchUserDynamicList, fetchUserSpaceInfo } from './user'
-import { convertAvToBv, convertBvToAv, fetchEmojiList } from './utils'
+import { fetchUserCard, fetchUserDynamicList } from './user'
+import { convertAvToBv, fetchEmojiList } from './utils'
 import { fetchVideoDanmaku, fetchVideoInfo, fetchVideoStreamUrl } from './video'
 
 // 导出所有 API 函数
@@ -51,17 +51,13 @@ export const bilibiliFetcher = {
 
   // 评论
   fetchComments,
-  fetchCommentReplies,
 
   // 用户
   fetchUserCard,
   fetchUserDynamicList,
-  fetchUserSpaceInfo,
-  fetchUploaderTotalViews,
 
   // 动态
   fetchDynamicDetail,
-  fetchDynamicCard,
 
   // 番剧
   fetchBangumiInfo,
@@ -73,9 +69,7 @@ export const bilibiliFetcher = {
 
   // 专栏
   fetchArticleContent,
-  fetchArticleCards,
   fetchArticleInfo,
-  fetchArticleListInfo,
 
   // 登录
   fetchLoginStatus,
@@ -86,7 +80,6 @@ export const bilibiliFetcher = {
 
   // 工具
   convertAvToBv,
-  convertBvToAv,
   fetchEmojiList
 } as IBilibiliFetcher
 

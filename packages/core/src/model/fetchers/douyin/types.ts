@@ -74,12 +74,6 @@ export interface DouyinSearchOptions extends BaseRequestOptions {
   search_id?: string
 }
 
-/** 抖音热词请求参数 */
-export interface DouyinSuggestWordsOptions extends BaseRequestOptions {
-  /** 搜索词，用于获取联想词 */
-  query: string
-}
-
 /** 抖音音乐请求参数 */
 export interface DouyinMusicOptions extends BaseRequestOptions {
   /** 音乐 ID */
@@ -92,12 +86,6 @@ export interface DouyinLiveRoomOptions extends BaseRequestOptions {
   room_id: string
   /** 直播间真实房间号 (web_rid) */
   web_rid: string
-}
-
-/** 抖音二维码请求参数 */
-export interface DouyinQrcodeOptions extends BaseRequestOptions {
-  /** fp 指纹，用于设备标识 */
-  verify_fp: string
 }
 
 /** 抖音弹幕请求参数 */
@@ -117,27 +105,6 @@ export interface DouyinDanmakuOptions extends BaseRequestOptions {
  * 包含所有抖音 API 方法的类型签名
  */
 export interface IDouyinFetcher {
-  // ==================== 作品相关 ====================
-
-  /**
-   * 获取抖音视频作品数据
-   */
-  fetchVideoWork: MethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['videoWork']>
-
-  /**
-   * 获取抖音图集作品数据
-   */
-  fetchImageAlbumWork: MethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['imageAlbumWork']>
-
-  /**
-   * 获取抖音合辑作品数据
-   */
-  fetchSlidesWork: MethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['slidesWork']>
-
-  /**
-   * 获取抖音文字作品数据
-   */
-  fetchTextWork: MethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['textWork']>
 
   /**
    * 聚合解析抖音作品数据 (自动识别作品类型)
@@ -190,11 +157,6 @@ export interface IDouyinFetcher {
    */
   searchContent: MethodOverload<DouyinSearchOptions, DouyinReturnTypeMap['search']>
 
-  /**
-   * 获取抖音热词/搜索建议
-   */
-  fetchSuggestWords: MethodOverload<DouyinSuggestWordsOptions, DouyinReturnTypeMap['suggestWords']>
-
   // ==================== 其他 ====================
 
   /**
@@ -208,17 +170,7 @@ export interface IDouyinFetcher {
   fetchLiveRoomInfo: MethodOverload<DouyinLiveRoomOptions, DouyinReturnTypeMap['liveRoomInfo']>
 
   /**
-   * 申请抖音登录二维码
-   */
-  requestLoginQrcode: MethodOverload<DouyinQrcodeOptions, DouyinReturnTypeMap['loginQrcode']>
-
-  /**
    * 获取抖音表情列表
    */
   fetchEmojiList: NoParamMethodOverload<DouyinReturnTypeMap['emojiList']>
-
-  /**
-   * 获取抖音动态表情列表
-   */
-  fetchDynamicEmojiList: NoParamMethodOverload<DouyinReturnTypeMap['dynamicEmojiList']>
 }

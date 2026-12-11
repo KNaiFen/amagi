@@ -63,11 +63,6 @@ class BilibiliAPI {
     return `https://api.bilibili.com/x/v2/reply/subject/description?type=${data.type}&oid=${data.oid}`
   }
 
-  /** 获取指定评论的回复 */
-  getCommentReplies (data: BilibiliMethodOptionsWithoutMethodType['CommentReplyParams']) {
-    return `https://api.bilibili.com/x/v2/reply/reply?type=${data.type}&oid=${data.oid}&root=${data.root}&ps=${data.number}`
-  }
-
   /** 获取表情列表 */
   getEmojiList () {
     return 'https://api.bilibili.com/x/emote/user/panel/web?business=reply&web_location=0.0'
@@ -133,16 +128,6 @@ class BilibiliAPI {
     return `https://api.bilibili.com/x/polymer/web-dynamic/v1/detail?id=${data.dynamic_id}&features=itemOpusStyle,opusBigCover,onlyfansVote,endFooterHidden,decorationCard,onlyfansAssetsV2,ugcDelete,onlyfansQaCard,editable,opusPrivateVisible,avatarAutoTheme`
   }
 
-  /**
-   * 获取动态卡片信息
-   *
-   * @deprecated B站官方已于 `2025-08-09` 删除原 `dynamic_svr` 接口，该接口已停用。
-   * 调用将返回错误信息，请使用 {@link getDynamicDetail} 替代。
-   */
-  getDynamicCard (data: BilibiliMethodOptionsWithoutMethodType['DynamicParams']) {
-    return this.getDynamicDetail(data)
-  }
-
   /** 获取用户名片信息 */
   getUserCard (data: BilibiliMethodOptionsWithoutMethodType['UserParams']) {
     return `https://api.bilibili.com/x/web-interface/card?mid=${data.host_mid}&photo=true`
@@ -168,34 +153,14 @@ class BilibiliAPI {
     return `https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=${data.qrcode_key}`
   }
 
-  /** 获取UP主总播放量 */
-  getUploaderTotalViews (data: BilibiliMethodOptionsWithoutMethodType['UserParams']) {
-    return `https://api.bilibili.com/x/space/upstat?mid=${data.host_mid}`
-  }
-
   /** 获取专栏正文内容 */
   getArticleContent (data: BilibiliMethodOptionsWithoutMethodType['ArticleParams']) {
     return `https://api.bilibili.com/x/article/view?id=${data.id}`
   }
 
-  /** 获取专栏显示卡片信息 */
-  getArticleCards (data: BilibiliMethodOptionsWithoutMethodType['ArticleCardParams']) {
-    return `https://api.bilibili.com/x/article/cards?ids=${Array.isArray(data.ids) ? data.ids.join(',') : data.ids}`
-  }
-
   /** 获取专栏文章基本信息 */
   getArticleInfo (data: BilibiliMethodOptionsWithoutMethodType['ArticleParams']) {
     return `https://api.bilibili.com/x/article/viewinfo?id=${data.id}`
-  }
-
-  /** 获取文集基本信息 */
-  getArticleListInfo (data: BilibiliMethodOptionsWithoutMethodType['ArticleInfoParams']) {
-    return `https://api.bilibili.com/x/article/list/web/articles?id=${data.id}`
-  }
-
-  /** 获取用户空间详细信息 */
-  getUserSpaceInfo (data: BilibiliMethodOptionsWithoutMethodType['UserParams']) {
-    return `https://api.bilibili.com/x/space/wbi/acc/info?mid=${data.host_mid}`
   }
 
   /** 从 v_voucher 申请验证码 */

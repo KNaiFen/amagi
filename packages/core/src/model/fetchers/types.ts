@@ -45,13 +45,10 @@ export interface FetcherConfig {
 
 export type {
   BilibiliApplyCaptchaOptions,
-  BilibiliArticleCardOptions,
   BilibiliArticleOptions,
   BilibiliAv2BvOptions,
   BilibiliBangumiInfoOptions,
   BilibiliBangumiStreamOptions,
-  BilibiliBv2AvOptions,
-  BilibiliCommentRepliesOptions,
   BilibiliCommentsOptions,
   BilibiliDanmakuOptions,
   BilibiliDynamicOptions,
@@ -68,25 +65,16 @@ export type {
   DouyinDanmakuOptions,
   DouyinLiveRoomOptions,
   DouyinMusicOptions,
-  DouyinQrcodeOptions,
   DouyinSearchOptions,
-  DouyinSuggestWordsOptions,
   DouyinUserListOptions,
   DouyinUserOptions,
   DouyinWorkOptions
 } from './douyin/types'
 export type {
   KuaishouCommentsOptions,
-  KuaishouLiveRoomInfoOptions,
-  KuaishouUserProfileOptions,
-  KuaishouUserWorkListOptions,
   KuaishouVideoWorkOptions
 } from './kuaishou/types'
 export type {
   XiaohongshuCommentsOptions,
-  XiaohongshuHomeFeedOptions,
   XiaohongshuNoteDetailOptions,
-  XiaohongshuSearchNotesOptions,
-  XiaohongshuUserNotesOptions,
-  XiaohongshuUserProfileOptions
 } from './xiaohongshu/types'

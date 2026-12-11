@@ -4,17 +4,17 @@
  * 提供抖音各类数据的获取功能，包括视频、评论、用户等
  *
  * 注意：为避免循环依赖，此文件直接从具体模块导入，而不是从平台 index 文件导入
- * 循环依赖链：DataFetchers → getdata → platform/douyin → DataFetchers
  *
  * @module platform/douyin/getdata
  */
 
-import { logger } from 'amagi/model/logger'
+import { emitLogDebug, emitLogWarn } from 'amagi/model/events'
 import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
+import { createRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
 import { getDouyinDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
 import { DouyinDataOptionsMap } from 'amagi/types'
-import { amagiAPIErrorCode, douoyinAPIErrorCode, ErrorDetail } from 'amagi/types/NetworksConfigType'
+import { douoyinAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 import { AxiosRequestConfig } from 'axios'
 
@@ -107,11 +107,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
   const signType = (data as any).signType ?? 'a_bogus'
 
   switch (data.methodType) {
-    case 'textWork':
-    case 'parseWork':
-    case 'videoWork':
-    case 'imageAlbumWork':
-    case 'slidesWork': {
+    case 'parseWork': {
       const url = douyinApiUrls.getWorkDetail({ aweme_id: data.aweme_id })
       const result = await GlobalGetData(data.methodType, {
         ...baseRequestConfig,
@@ -291,24 +287,6 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
       return response
     }
 
-    case 'suggestWords': {
-      const url = douyinApiUrls.getSuggestWords({ query: data.query })
-      const customConfig = {
-        ...baseRequestConfig,
-        headers: {
-          ...baseRequestConfig.headers,
-          ...(!requestConfig?.headers || !('Referer' in requestConfig.headers)) && {
-            Referer: `https://www.douyin.com/search/${encodeURIComponent(String(data.query))}`
-          }
-        }
-      }
-      const result = await GlobalGetData(data.methodType, {
-        ...customConfig,
-        url: buildSignedUrl(url, signType, userAgent)
-      })
-      return result
-    }
-
     case 'search': {
       const searchType = data.type ?? 'general'
       const refererUrl = searchType === 'user'
@@ -403,7 +381,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
           if (isInvalidResponse) {
             const desc = `抖音${typeStr}搜索返回无有效数据，疑似触发反爬机制，你的抖音Cookie可能已经失效！`
             const warningMessage = `
-            获取响应数据失败！原因：${logger.yellow(`${typeStr}搜索返回无有效数据，疑似触发反爬机制`)}
+            获取响应数据失败！原因：${`${typeStr}搜索返回无有效数据，疑似触发反爬机制`}
             请求类型：「${data.methodType}」
             搜索关键词：「${data.query}」
             请求URL：${url}
@@ -423,12 +401,12 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
           if (!list || list.length === 0) {
             const desc = `抖音${typeStr}搜索接口第一次请求就返回空数组，可能该关键词无搜索结果或触发风控限制，你的抖音Cookie可能已经失效！`
             const warningMessage = `
-            获取响应数据失败！原因：${logger.yellow(`${typeStr}搜索接口第一次请求就返回空数组，你的抖音Cookie可能已经失效！`)}
+            获取响应数据失败！原因：${`${typeStr}搜索接口第一次请求就返回空数组，你的抖音Cookie可能已经失效！`}
             请求类型：「${data.methodType}」
             搜索关键词：「${data.query}」
             请求URL：${url}
             `
-            logger.warn(warningMessage)
+            emitLogWarn(warningMessage)
             return {
               data: raw,
               amagiError: {
@@ -448,15 +426,6 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
       })
 
       return response
-    }
-
-    case 'dynamicEmojiList': {
-      const url = douyinApiUrls.getDynamicEmojiList()
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: buildSignedUrl(url, signType, userAgent)
-      })
-      return result
     }
 
     case 'musicInfo': {
@@ -483,15 +452,6 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
 
       const result = await GlobalGetData(data.methodType, {
         ...liveCustomConfig,
-        url: buildSignedUrl(url, signType, userAgent)
-      })
-      return result
-    }
-
-    case 'loginQrcode': {
-      const url = douyinApiUrls.getLoginQrcode({ verify_fp: data.verify_fp })
-      const result = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
         url: buildSignedUrl(url, signType, userAgent)
       })
       return result
@@ -527,7 +487,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
         currentStart = currentEnd
       }
 
-      logger.debug(`弹幕数据需要分${segments.length}段获取，总时长：${totalDuration}ms`)
+      emitLogDebug(`弹幕数据需要分${segments.length}段获取，总时长：${totalDuration}ms`)
 
       const segmentPromises = segments.map(async (segment, index) => {
         const url = douyinApiUrls.getDanmakuList({
@@ -543,10 +503,10 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
             url: buildSignedUrl(url, signType, userAgent)
           })
 
-          logger.debug(`弹幕第${index + 1}段获取成功 (${segment.start}ms-${segment.end}ms)`)
+          emitLogDebug(`弹幕第${index + 1}段获取成功 (${segment.start}ms-${segment.end}ms)`)
           return segmentData
         } catch (error) {
-          logger.debug(`弹幕第${index + 1}段获取失败 (${segment.start}ms-${segment.end}ms):`, error)
+          emitLogDebug(`弹幕第${index + 1}段获取失败 (${segment.start}ms-${segment.end}ms):`, error)
           return null
         }
       })
@@ -582,7 +542,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
         log_pb: finalLogPb
       }
 
-      logger.debug(`弹幕数据合并完成，共获取${mergedDanmakuList.length}条弹幕`)
+      emitLogDebug(`弹幕数据合并完成，共获取${mergedDanmakuList.length}条弹幕`)
       return finalDanmakuData
     }
 
@@ -596,7 +556,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
         })
         return resp
       }
-      logger.warn(`未知的抖音数据接口：「${logger.red((data as any).methodType)}」`)
+      emitLogWarn(`未知的抖音数据接口：「${(data as any).methodType}」`)
       return null
     }
   }
@@ -720,79 +680,23 @@ const fetchPaginatedData = async <T, P, R, RawResp = any> (
 /**
  * 全局数据获取函数
  */
-const GlobalGetData = async (type: string, config: AxiosRequestConfig): Promise<any | ErrorDetail> => {
-  let warningMessage = ''
+const GlobalGetData = async (type: string, config: AxiosRequestConfig) => {
+  const requestUrl = config.url ?? ''
   try {
     const result = await fetchData(config)
+    if (isNetworkErrorResult(result)) return unwrapNetworkError(result, type)
 
-    if (isNetworkErrorResult(result)) {
-      const networkError = new Error(result.error.amagiError.errorDescription)
-      Object.assign(networkError, {
-        code: result.error.code,
-        data: null,
-        amagiError: { ...result.error.amagiError, requestType: type }
-      })
-      throw networkError
-    }
+    const filterReason = result?.filter_detail?.filter_reason
+    if (result && !filterReason) return result
 
-    if (!result || result === '') {
-      const Err: ErrorDetail = {
-        errorDescription: '获取响应数据失败！接口返回内容为空，你的抖音ck可能已经失效！',
-        requestType: type ?? '未知请求类型',
-        requestUrl: config.url!
-      }
-      warningMessage = `
-      获取响应数据失败！原因：${logger.yellow('接口返回内容为空，你的抖音ck可能已经失效！')}
-      请求类型：「${type}」
-      请求URL：${config.url}
-      `
-      logger.warn(warningMessage)
-      const cookieError = new Error(Err.errorDescription)
-      Object.assign(cookieError, {
-        code: douoyinAPIErrorCode.COOKIE,
-        data: result,
-        amagiError: Err
-      })
-      throw cookieError
-    }
-
-    if (result.filter_detail && result.filter_detail.filter_reason) {
-      const filterReason = result.filter_detail.filter_reason
-      const Err: ErrorDetail = {
-        errorDescription: `获取响应数据失败！原因：${filterReason}！`,
-        requestType: type ?? '未知请求类型',
-        requestUrl: config.url!
-      }
-      warningMessage = `
-      获取响应数据失败！原因：${logger.yellow(filterReason)}
-      请求类型：「${type}」
-      请求URL：${config.url}
-      `
-      logger.warn(warningMessage)
-      const filterError = new Error(Err.errorDescription)
-      Object.assign(filterError, {
-        code: douoyinAPIErrorCode.FILTER,
-        data: result,
-        amagiError: Err
-      })
-      throw filterError
-    }
-    return result
+    const reason = filterReason || '接口返回内容为空，你的抖音ck可能已经失效！'
+    const amagiMessage = '获取响应数据失败！原因：' + reason
+    emitLogWarn(amagiMessage, { requestType: type, requestUrl })
+    return createRequestError(filterReason ? douoyinAPIErrorCode.FILTER : douoyinAPIErrorCode.COOKIE, result, {
+      errorDescription: amagiMessage, requestType: type, requestUrl
+    })
   } catch (error) {
-    if (error && typeof error === 'object') {
-      const err = error as ErrorDetail
-      return { ...err, amagiMessage: warningMessage }
-    }
-    return {
-      code: amagiAPIErrorCode.UNKNOWN,
-      data: null,
-      amagiError: {
-        errorDescription: '未知错误',
-        requestType: type,
-        requestUrl: config.url
-      },
-      amagiMessage: warningMessage
-    }
+    return normalizeUnknownError(error, type, requestUrl)
   }
 }
 
