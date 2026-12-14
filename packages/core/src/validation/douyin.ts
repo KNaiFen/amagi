@@ -88,12 +88,15 @@ export const DouyinEmojiListParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Em
 })
 
 /** 弹幕参数验证 */
+export const DANMAKU_MAX_DURATION_MS = 604_800_000
+
 export const DouyinDanmakuParamsSchema: zod.ZodType<DouyinMethodOptionsMap['DanmakuParams']> = zod.object({
   methodType: zod.literal('danmakuList', { error: '方法类型必须是"danmakuList"' }),
   aweme_id: zod.string({ error: '视频ID必须是字符串' }).min(1, { error: '视频ID不能为空' }),
   start_time: zod.coerce.number({ error: '开始时间必须是数字' }).int({ error: '开始时间必须是整数' }).min(0, { error: '开始时间不能小于0' }).optional(),
   end_time: zod.coerce.number({ error: '结束时间必须是数字' }).int({ error: '结束时间必须是整数' }).min(0, { error: '结束时间不能小于0' }).optional(),
   duration: zod.coerce.number({ error: '视频时长必须是数字' }).int({ error: '视频时长必须是整数' }).min(0, { error: '视频时长不能小于0' })
+    .max(DANMAKU_MAX_DURATION_MS, { error: '视频时长不能超过 7 天' })
 }).refine(
   (data) => {
     if (data.end_time !== undefined) {

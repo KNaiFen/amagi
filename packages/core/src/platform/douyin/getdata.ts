@@ -16,6 +16,7 @@ import { RequestConfig } from 'amagi/server'
 import { DouyinDataOptionsMap } from 'amagi/types'
 import { douoyinAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
+import { DouyinDanmakuParamsSchema } from 'amagi/validation/douyin'
 import { AxiosRequestConfig } from 'axios'
 
 import { createDouyinApiUrls } from './API'
@@ -459,17 +460,16 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
 
     case 'danmakuList': {
       const MAX_SEGMENT_DURATION = 32000
-
-      const startTime = data.start_time ?? 0
-      const endTime = data.end_time ?? data.duration
+      const SEGMENT_CONCURRENCY = 10
+      const { aweme_id, duration, start_time: startTime = 0, end_time: endTime = duration } = DouyinDanmakuParamsSchema.parse(data)
       const totalDuration = endTime - startTime
 
       if (totalDuration <= MAX_SEGMENT_DURATION) {
         const url = douyinApiUrls.getDanmakuList({
-          aweme_id: data.aweme_id,
+          aweme_id,
           start_time: startTime,
           end_time: endTime,
-          duration: data.duration
+          duration
         })
         const result = await GlobalGetData(data.methodType, {
           ...baseRequestConfig,
@@ -478,40 +478,31 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
         return result
       }
 
-      const segments: Array<{ start: number, end: number }> = []
-      let currentStart = startTime
+      const segmentCount = Math.ceil(totalDuration / MAX_SEGMENT_DURATION)
+      emitLogDebug(`弹幕数据需要分${segmentCount}段获取，总时长：${totalDuration}ms`)
 
-      while (currentStart < endTime) {
-        const currentEnd = Math.min(currentStart + MAX_SEGMENT_DURATION, endTime)
-        segments.push({ start: currentStart, end: currentEnd })
-        currentStart = currentEnd
-      }
+      const segmentResults: Array<DouyinReturnTypeMap['danmakuList'] | null> = []
+      let nextSegment = 0
+      const fetchSegments = async () => {
+        while (nextSegment < segmentCount) {
+          const index = nextSegment++
+          const start = startTime + index * MAX_SEGMENT_DURATION
+          const end = Math.min(start + MAX_SEGMENT_DURATION, endTime)
+          const url = douyinApiUrls.getDanmakuList({ aweme_id, start_time: start, end_time: end, duration })
 
-      emitLogDebug(`弹幕数据需要分${segments.length}段获取，总时长：${totalDuration}ms`)
-
-      const segmentPromises = segments.map(async (segment, index) => {
-        const url = douyinApiUrls.getDanmakuList({
-          aweme_id: data.aweme_id,
-          start_time: segment.start,
-          end_time: segment.end,
-          duration: data.duration
-        })
-
-        try {
-          const segmentData = await GlobalGetData(`${data.methodType}-segment${index + 1}`, {
-            ...baseRequestConfig,
-            url: buildSignedUrl(url, signType, userAgent)
-          })
-
-          emitLogDebug(`弹幕第${index + 1}段获取成功 (${segment.start}ms-${segment.end}ms)`)
-          return segmentData
-        } catch (error) {
-          emitLogDebug(`弹幕第${index + 1}段获取失败 (${segment.start}ms-${segment.end}ms):`, error)
-          return null
+          try {
+            segmentResults[index] = await GlobalGetData(`${data.methodType}-segment${index + 1}`, {
+              ...baseRequestConfig,
+              url: buildSignedUrl(url, signType, userAgent)
+            })
+            emitLogDebug(`弹幕第${index + 1}段获取成功 (${start}ms-${end}ms)`)
+          } catch (error) {
+            emitLogDebug(`弹幕第${index + 1}段获取失败 (${start}ms-${end}ms):`, error)
+            segmentResults[index] = null
+          }
         }
-      })
-
-      const segmentResults = await Promise.all(segmentPromises)
+      }
+      await Promise.all(Array.from({ length: Math.min(segmentCount, SEGMENT_CONCURRENCY) }, fetchSegments))
 
       const mergedDanmakuList: any[] = []
       let finalExtra: any = null
