@@ -21,6 +21,7 @@ import { AxiosRequestConfig } from 'axios'
 
 import { createDouyinApiUrls } from './API'
 import { douyinSign } from './sign'
+import { isDouyinWafChallengeHtml, mergeWafChallengeCookie, solveWafChallenge } from './waf'
 
 /** 接口 URL 生成器类型定义 */
 type ApiUrlGenerator<T> = (params: T) => string
@@ -665,10 +666,25 @@ const fetchPaginatedData = async <T, P, R, RawResp = any> (
   return formatFinalResponse(lastResponse, slicedData)
 }
 
+const withWafChallengeCookieHeader = (
+  headers: AxiosRequestConfig['headers'],
+  challengeValue: string
+): Record<string, any> => {
+  const nextHeaders: Record<string, any> = { ...(headers as Record<string, any> ?? {}) }
+  const existingCookieKey = Object.keys(nextHeaders).find(key => key.toLowerCase() === 'cookie') ?? 'Cookie'
+  const existingCookie = typeof nextHeaders[existingCookieKey] === 'string' ? nextHeaders[existingCookieKey] : undefined
+  nextHeaders[existingCookieKey] = mergeWafChallengeCookie(existingCookie, challengeValue)
+  return nextHeaders
+}
+
 /**
  * 全局数据获取函数
  */
-const GlobalGetData = async <T = AxiosRequestConfig['data']>(type: string, config: AxiosRequestConfig) => {
+const GlobalGetData = async <T = AxiosRequestConfig['data']>(
+  type: string,
+  config: AxiosRequestConfig,
+  allowWafRetry: boolean = true
+): Promise<any> => {
   const requestUrl = config.url ?? ''
   try {
     const response = await fetchResponse<T>(config)
@@ -680,6 +696,30 @@ const GlobalGetData = async <T = AxiosRequestConfig['data']>(type: string, confi
       verify_center_decision_conf?: unknown
       filter_detail?: { filter_reason?: string }
     } | null | undefined
+
+    if (isDouyinWafChallengeHtml(data)) {
+      if (allowWafRetry) {
+        const challengeValue = solveWafChallenge(data)
+        if (challengeValue) {
+          emitLogDebug(`[Douyin] 自动解算 WAF PoW 挑战并重放一次请求 (${type})`)
+          return GlobalGetData<T>(
+            type,
+            {
+              ...config,
+              headers: withWafChallengeCookieHeader(config.headers, challengeValue)
+            },
+            false
+          )
+        }
+      }
+      return createRequestError(status >= 400 ? status : douoyinAPIErrorCode.UNKNOWN, null, {
+        errorDescription: `抖音请求触发 WAF 挑战且未能自动通过（HTTP ${status}）`,
+        requestType: type,
+        requestUrl,
+        responseCode: String(status),
+        reason: 'risk_control'
+      })
+    }
 
     if (typeof data === 'string' && /ArgusSecurityPlugin|Blocked by/i.test(data)) {
       const signatureReason = data.match(/uifid not found|signature not found|sign invalid|sign expired/i)?.[0]
