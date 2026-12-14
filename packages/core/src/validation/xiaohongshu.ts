@@ -10,14 +10,20 @@ const NoteParamsSchema: zod.ZodType<XiaohongshuMethodOptionsMap['NoteParams']> =
   xsec_token: zod.string({ error: 'xsec_token must be a string' })
 })
 
-/**
- * 小红书评论数据参数验证模式
- */
-const CommentParamsSchema: zod.ZodType<XiaohongshuMethodOptionsMap['CommentParams']> = zod.object({
-  methodType: zod.literal('noteComments', { error: 'methodType must be "noteComments"' }),
+const CommentPageSchema = zod.object({
   note_id: zod.string({ error: 'note_id must be a string' }),
   cursor: zod.string({ error: 'cursor must be a string' }).optional(),
-  xsec_token: zod.string({ error: 'xsec_token must be a string' })
+  xsec_token: zod.string({ error: 'xsec_token must be a string' }),
+  number: zod.int().min(1).max(500).optional()
+})
+
+const CommentParamsSchema = CommentPageSchema.extend({
+  methodType: zod.literal('noteComments')
+})
+
+const SubCommentParamsSchema = CommentPageSchema.extend({
+  methodType: zod.literal('subComments'),
+  root_comment_id: zod.string().min(1)
 })
 
 /**
@@ -33,6 +39,7 @@ const EmojiListParamsSchema: zod.ZodType<XiaohongshuMethodOptionsMap['EmojiListP
 export const XiaohongshuValidationSchemas = {
   noteDetail: NoteParamsSchema,
   noteComments: CommentParamsSchema,
+  subComments: SubCommentParamsSchema,
   emojiList: EmojiListParamsSchema,
 } as const
 

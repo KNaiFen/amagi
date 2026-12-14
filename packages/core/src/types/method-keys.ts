@@ -117,6 +117,7 @@ export const KuaishouFetcherMethods = {
 export const XiaohongshuInternalMethods = {
   NOTE_DETAIL: '单个笔记数据',
   NOTE_COMMENTS: '评论数据',
+  SUB_COMMENTS: '子评论数据',
   EMOJI_LIST: '表情列表'
 } as const
 
@@ -124,6 +125,7 @@ export const XiaohongshuInternalMethods = {
 export const XiaohongshuFetcherMethods = {
   NOTE_DETAIL: 'fetchNoteDetail',
   NOTE_COMMENTS: 'fetchNoteComments',
+  SUB_COMMENTS: 'fetchSubComments',
   EMOJI_LIST: 'fetchEmojiList'
 } as const
 
@@ -196,6 +198,7 @@ export const KuaishouMethodToFetcher: Record<KuaishouInternalMethodKey, Kuaishou
 export const XiaohongshuMethodToFetcher: Record<XiaohongshuInternalMethodKey, XiaohongshuFetcherMethodKey> = {
   [XiaohongshuInternalMethods.NOTE_DETAIL]: XiaohongshuFetcherMethods.NOTE_DETAIL,
   [XiaohongshuInternalMethods.NOTE_COMMENTS]: XiaohongshuFetcherMethods.NOTE_COMMENTS,
+  [XiaohongshuInternalMethods.SUB_COMMENTS]: XiaohongshuFetcherMethods.SUB_COMMENTS,
   [XiaohongshuInternalMethods.EMOJI_LIST]: XiaohongshuFetcherMethods.EMOJI_LIST
 }
 

@@ -3,7 +3,8 @@
  * @module fetchers/xiaohongshu/types
  */
 
-import { XiaohongshuReturnTypeMap } from 'amagi/types'
+import type { RequestConfig } from 'amagi/server'
+import type { XiaohongshuDataOptions, XiaohongshuReturnTypeMap } from 'amagi/types'
 
 import type { BoundMethodOverload, BoundNoParamMethodOverload, MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
 import type { BaseRequestOptions } from '../types'
@@ -17,14 +18,10 @@ export interface XiaohongshuNoteDetailOptions extends BaseRequestOptions {
 }
 
 /** 小红书评论请求参数 */
-export interface XiaohongshuCommentsOptions extends BaseRequestOptions {
-  /** 笔记 ID */
-  note_id: string
-  /** 游标，用于翻页 */
-  cursor?: string
-  /** xsec_token，从笔记链接或首页获取，必填 */
-  xsec_token: string
-}
+export type XiaohongshuCommentsOptions = XiaohongshuDataOptions<'noteComments'>
+
+/** 小红书子评论请求参数 */
+export type XiaohongshuSubCommentsOptions = XiaohongshuDataOptions<'subComments'>
 
 /**
  * 小红书 Fetcher 接口定义
@@ -37,6 +34,9 @@ export interface IXiaohongshuFetcher {
 
   /** 获取小红书笔记评论数据 */
   fetchNoteComments: MethodOverload<XiaohongshuCommentsOptions, XiaohongshuReturnTypeMap['noteComments']>
+
+  /** 获取小红书子评论数据 */
+  fetchSubComments: MethodOverload<XiaohongshuSubCommentsOptions, XiaohongshuReturnTypeMap['subComments'], string, RequestConfig>
 
   /** 获取小红书表情列表 */
   fetchEmojiList: NoParamMethodOverload<XiaohongshuReturnTypeMap['emojiList']>
@@ -53,6 +53,9 @@ export interface IBoundXiaohongshuFetcher {
 
   /** 获取小红书笔记评论数据 */
   fetchNoteComments: BoundMethodOverload<XiaohongshuCommentsOptions, XiaohongshuReturnTypeMap['noteComments']>
+
+  /** 获取小红书子评论数据 */
+  fetchSubComments: BoundMethodOverload<XiaohongshuSubCommentsOptions, XiaohongshuReturnTypeMap['subComments']>
 
   /** 获取小红书表情列表 */
   fetchEmojiList: BoundNoParamMethodOverload<XiaohongshuReturnTypeMap['emojiList']>

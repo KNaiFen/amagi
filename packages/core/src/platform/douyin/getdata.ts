@@ -9,11 +9,11 @@
  */
 
 import { emitLogDebug, emitLogWarn } from 'amagi/model/events'
-import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
-import { createRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
+import { fetchResponse, isNetworkErrorResult } from 'amagi/model/networks'
+import { createRequestError, isRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
 import { getDouyinDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
-import { DouyinDataOptionsMap } from 'amagi/types'
+import { APIErrorType, DouyinDataOptionsMap } from 'amagi/types'
 import { douoyinAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 import { DouyinDanmakuParamsSchema } from 'amagi/validation/douyin'
@@ -91,20 +91,9 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
   cookie?: string,
   requestConfig?: RequestConfig
 ) => {
-  const defHeaders = getDouyinDefaultConfig(cookie)['headers']
-
-  const baseRequestConfig: AxiosRequestConfig = {
-    method: 'GET',
-    timeout: 10000,
-    ...requestConfig,
-    headers: {
-      ...defHeaders,
-      ...(requestConfig?.headers ?? {})
-    }
-  }
-
-  const userAgent = baseRequestConfig.headers?.['User-Agent'] as string
-  const douyinApiUrls = createDouyinApiUrls(userAgent, cookie)
+  const { normalizedCookie, ...baseRequestConfig } = getDouyinDefaultConfig(cookie, requestConfig)
+  const userAgent = baseRequestConfig.headers['User-Agent']
+  const douyinApiUrls = createDouyinApiUrls(userAgent, normalizedCookie)
   const signType = (data as any).signType ?? 'a_bogus'
 
   switch (data.methodType) {
@@ -409,6 +398,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
             `
             emitLogWarn(warningMessage)
             return {
+              code: douoyinAPIErrorCode.COOKIE,
               data: raw,
               amagiError: {
                 errorDescription: desc,
@@ -481,7 +471,7 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
       const segmentCount = Math.ceil(totalDuration / MAX_SEGMENT_DURATION)
       emitLogDebug(`弹幕数据需要分${segmentCount}段获取，总时长：${totalDuration}ms`)
 
-      const segmentResults: Array<DouyinReturnTypeMap['danmakuList'] | null> = []
+      const segmentResults: Array<DouyinReturnTypeMap['danmakuList'] | APIErrorType | null> = []
       let nextSegment = 0
       const fetchSegments = async () => {
         while (nextSegment < segmentCount) {
@@ -491,11 +481,16 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
           const url = douyinApiUrls.getDanmakuList({ aweme_id, start_time: start, end_time: end, duration })
 
           try {
-            segmentResults[index] = await GlobalGetData(`${data.methodType}-segment${index + 1}`, {
+            const segment = await GlobalGetData<DouyinReturnTypeMap['danmakuList']>(`${data.methodType}-segment${index + 1}`, {
               ...baseRequestConfig,
               url: buildSignedUrl(url, signType, userAgent)
             })
-            emitLogDebug(`弹幕第${index + 1}段获取成功 (${start}ms-${end}ms)`)
+            segmentResults[index] = segment
+            if (isRequestError(segment)) {
+              emitLogDebug(`弹幕第${index + 1}段获取失败 (${start}ms-${end}ms):`, segment.amagiMessage)
+            } else {
+              emitLogDebug(`弹幕第${index + 1}段获取成功 (${start}ms-${end}ms)`)
+            }
           } catch (error) {
             emitLogDebug(`弹幕第${index + 1}段获取失败 (${start}ms-${end}ms):`, error)
             segmentResults[index] = null
@@ -504,13 +499,18 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
       }
       await Promise.all(Array.from({ length: Math.min(segmentCount, SEGMENT_CONCURRENCY) }, fetchSegments))
 
+      if (!segmentResults.some(segment => segment && !isRequestError(segment))) {
+        const error = segmentResults.find(isRequestError)
+        if (error) return error
+      }
+
       const mergedDanmakuList: any[] = []
       let finalExtra: any = null
       let finalLogPb: any = null
       let finalStatusCode = 0
 
       segmentResults.forEach((segmentData, index) => {
-        if (segmentData && segmentData.danmaku_list) {
+        if (segmentData && !isRequestError(segmentData) && segmentData.danmaku_list) {
           mergedDanmakuList.push(...segmentData.danmaku_list)
 
           if (index === 0) {
@@ -593,7 +593,7 @@ interface PaginationConfig<T, P, R, RawResp = any> {
  */
 const fetchPaginatedData = async <T, P, R, RawResp = any> (
   config: PaginationConfig<T, P, R, RawResp>
-): Promise<R> => {
+): Promise<R | APIErrorType> => {
   const {
     type,
     apiUrlGenerator,
@@ -632,11 +632,8 @@ const fetchPaginatedData = async <T, P, R, RawResp = any> (
       url: finalUrl
     })
 
+    if (isRequestError(raw)) return raw
     const response = processRawResponse ? processRawResponse(raw) : raw
-
-    if (response && response.amagiError) {
-      return response
-    }
 
     const list = extractList(response)
 
@@ -671,19 +668,50 @@ const fetchPaginatedData = async <T, P, R, RawResp = any> (
 /**
  * 全局数据获取函数
  */
-const GlobalGetData = async (type: string, config: AxiosRequestConfig) => {
+const GlobalGetData = async <T = AxiosRequestConfig['data']>(type: string, config: AxiosRequestConfig) => {
   const requestUrl = config.url ?? ''
   try {
-    const result = await fetchData(config)
-    if (isNetworkErrorResult(result)) return unwrapNetworkError(result, type)
+    const response = await fetchResponse<T>(config)
+    if (isNetworkErrorResult(response)) return unwrapNetworkError(response, type)
 
-    const filterReason = result?.filter_detail?.filter_reason
-    if (result && !filterReason) return result
+    const { status, data } = response
+    const body = data as {
+      status_code?: number
+      verify_center_decision_conf?: unknown
+      filter_detail?: { filter_reason?: string }
+    } | null | undefined
+
+    if (typeof data === 'string' && /ArgusSecurityPlugin|Blocked by/i.test(data)) {
+      const signatureReason = data.match(/uifid not found|signature not found|sign invalid|sign expired/i)?.[0]
+      return createRequestError(status >= 400 ? status : douoyinAPIErrorCode.UNKNOWN, null, {
+        errorDescription: signatureReason
+          ? `抖音签名拒绝（HTTP ${status}）：${signatureReason}`
+          : `抖音请求被 Argus 风控拦截（HTTP ${status}）`,
+        requestType: type,
+        requestUrl,
+        responseCode: String(status),
+        reason: signatureReason ? 'signature_rejected' : 'risk_control'
+      })
+    }
+
+    if (body?.status_code === 10000 &&
+      typeof body.verify_center_decision_conf === 'string' && body.verify_center_decision_conf.trim()) {
+      return createRequestError(status >= 400 ? status : body.status_code, null, {
+        errorDescription: '抖音请求触发人机验证风控（10000）',
+        requestType: type,
+        requestUrl,
+        responseCode: String(body.status_code),
+        reason: 'risk_control'
+      })
+    }
+
+    const filterReason = body?.filter_detail?.filter_reason
+    if (data && !filterReason) return data
 
     const reason = filterReason || '接口返回内容为空，你的抖音ck可能已经失效！'
     const amagiMessage = '获取响应数据失败！原因：' + reason
     emitLogWarn(amagiMessage, { requestType: type, requestUrl })
-    return createRequestError(filterReason ? douoyinAPIErrorCode.FILTER : douoyinAPIErrorCode.COOKIE, result, {
+    return createRequestError(filterReason ? douoyinAPIErrorCode.FILTER : douoyinAPIErrorCode.COOKIE, data, {
       errorDescription: amagiMessage, requestType: type, requestUrl
     })
   } catch (error) {

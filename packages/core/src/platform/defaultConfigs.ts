@@ -1,6 +1,8 @@
 import { RequestConfig } from 'amagi/server'
 import { AxiosRequestConfig } from 'axios'
 
+import { normalizeDouyinCookie } from './douyin/cookie'
+
 /**
  * 根据User-Agent生成对应的Sec-Ch-Ua值
  * @param userAgent - 用户代理字符串
@@ -28,17 +30,21 @@ const normalizeCookie = (cookie?: string): string => {
  * @param requestConfig - 外部请求配置（优先级最高）
  * @returns 合并后的请求配置
  */
-export const getDouyinDefaultConfig = (cookie?: string, requestConfig?: RequestConfig): AxiosRequestConfig => {
+export const getDouyinDefaultConfig = (cookie?: string, requestConfig?: RequestConfig) => {
+  const requestHeaders = Object.entries(requestConfig?.headers ?? {})
+  const headerUserAgent = requestHeaders.findLast(([name]) => name.toLowerCase() === 'user-agent')?.[1]
+  const headerCookie = requestHeaders.findLast(([name]) => name.toLowerCase() === 'cookie')?.[1]
   // 优先使用外部传入的User-Agent，否则使用默认值
-  let finalUserAgent = requestConfig?.headers?.['User-Agent'] ??
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36'
-  finalUserAgent = finalUserAgent.replace(/\s+Edg\/[\d\.]+/g, '')
+  const finalUserAgent = (typeof headerUserAgent === 'string' ? headerUserAgent :
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36')
+    .replace(/\s+Edg\/[\d.]+/g, '')
+  const effectiveCookie = typeof headerCookie === 'string' ? headerCookie : cookie
+  const normalizedCookie = normalizeDouyinCookie(effectiveCookie).cookie
 
   const defHeaders: RequestConfig['headers'] = {
     Accept: 'application/json, text/plain, */*',
     'Accept-Encoding': 'gzip, deflate, br, zstd',
     'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6',
-    Cookie: normalizeCookie(cookie),
     Priority: 'u=1, i',
     Referer: 'https://www.douyin.com/',
     'Sec-Ch-Ua': generateSecChUa(finalUserAgent),
@@ -46,8 +52,7 @@ export const getDouyinDefaultConfig = (cookie?: string, requestConfig?: RequestC
     'Sec-Ch-Ua-Platform': '"Windows"',
     'Sec-Fetch-Dest': 'empty',
     'Sec-Fetch-Mode': 'cors',
-    'Sec-Fetch-Site': 'same-origin',
-    'User-Agent': finalUserAgent
+    'Sec-Fetch-Site': 'same-origin'
   }
 
   return {
@@ -56,8 +61,11 @@ export const getDouyinDefaultConfig = (cookie?: string, requestConfig?: RequestC
     ...requestConfig,
     headers: {
       ...defHeaders,
-      ...(requestConfig?.headers ?? {})
-    }
+      ...Object.fromEntries(requestHeaders.filter(([name]) => !/^(user-agent|cookie)$/i.test(name))),
+      'User-Agent': finalUserAgent,
+      Cookie: normalizeCookie(normalizedCookie)
+    },
+    normalizedCookie
   }
 }
 

@@ -4,8 +4,8 @@
  */
 
 import { emitApiError, emitApiSuccess } from 'amagi/model/events'
+import { isRequestError } from 'amagi/model/request-error'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
-import { xiaohongshuAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { createErrorResponse, createSuccessResponse, Result, validateXiaohongshuParams } from 'amagi/validation'
 
 import { XiaohongshuData } from '../../../platform/xiaohongshu/getdata'
@@ -31,19 +31,20 @@ export async function fetchXiaohongshuInternal<T extends keyof XiaohongshuDataOp
     const rawData = await XiaohongshuData(apiParams, config.cookie, config.requestConfig)
     const duration = Date.now() - startTime
 
-    if (rawData.code && Object.values(xiaohongshuAPIErrorCode).includes(rawData.code)) {
+    if (isRequestError(rawData)) {
       emitApiError({
         platform: 'xiaohongshu',
         methodType,
         errorCode: rawData.code,
-        errorMessage: '小红书数据获取失败',
+        errorMessage: rawData.amagiMessage,
         url: undefined,
         duration
       })
-      return createErrorResponse(rawData.amagiError, '小红书数据获取失败')
+      const error = { ...rawData.amagiError, ...rawData }
+      return createErrorResponse(error, rawData.amagiMessage, typeof rawData.code === 'number' ? rawData.code : 500)
     }
 
-    const result = createSuccessResponse(rawData, '获取成功', 200)
+    const result = createSuccessResponse(rawData as XiaohongshuDataOptionsMap[T]['data'], '获取成功', 200)
     emitApiSuccess({ platform: 'xiaohongshu', methodType, response: result, statusCode: 200, duration })
     return result
   } catch (error) {

@@ -1,4 +1,5 @@
 import { amagiAPIErrorCode, type ErrorDetail } from '../types/NetworksConfigType'
+import type { APIErrorType } from '../types'
 import type { ErrorResult } from '../validation'
 
 export const unwrapNetworkError = ({ error }: ErrorResult, requestType: string) => ({
@@ -11,7 +12,10 @@ export const createRequestError = (
   data: unknown,
   amagiError: ErrorDetail,
   amagiMessage = amagiError.errorDescription
-) => ({ code, data, amagiError, amagiMessage })
+): APIErrorType => ({ code, data, amagiError, amagiMessage })
+
+export const isRequestError = (value: unknown): value is APIErrorType =>
+  value !== null && typeof value === 'object' && 'amagiError' in value
 
 export const normalizeUnknownError = (error: unknown, requestType: string, requestUrl = '') =>
   createRequestError(amagiAPIErrorCode.UNKNOWN, null, {

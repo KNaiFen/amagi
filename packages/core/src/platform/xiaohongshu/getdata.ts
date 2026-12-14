@@ -1,19 +1,15 @@
 import { emitLogError, emitLogWarn } from 'amagi/model/events'
-import { fetchData, isNetworkErrorResult } from 'amagi/model/networks'
-import { createRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
+import { fetchResponse, isNetworkErrorResult } from 'amagi/model/networks'
+import { createRequestError, isRequestError, normalizeUnknownError, unwrapNetworkError } from 'amagi/model/request-error'
 import { getXiaohongshuDefaultConfig } from 'amagi/platform/defaultConfigs'
 import { RequestConfig } from 'amagi/server'
-import { XiaohongshuDataOptionsMap } from 'amagi/types'
+import type { NoteComments, OneNote, SubComments, XiaohongshuDataOptionsMap, XiaohongshuEmojiList } from 'amagi/types'
 import { xiaohongshuAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { extractXiaohongshuNoteDetailFromHtml } from 'amagi/validation/utils'
 import { AxiosRequestConfig } from 'axios'
 
 import { createXiaohongshuApiUrls } from './API'
 import { xiaohongshuSign } from './sign'
-
-const hasXiaohongshuNoteCard = (value: any): boolean => {
-  return Boolean(value?.data?.items?.[0]?.note_card)
-}
 
 const buildXiaohongshuNoteDetailPageUrl = (noteId: string, xsecToken: string): string => {
   return `https://www.xiaohongshu.com/discovery/item/${noteId}?xsec_token=${encodeURIComponent(xsecToken)}`
@@ -44,33 +40,34 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
   }
 
   const xiaohongshuApiUrls = createXiaohongshuApiUrls()
+  const a1 = xiaohongshuSign.extractA1FromCookie(cookie ?? '')
+  const signedHeaders = () => ({
+    'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
+    'x-t': String(xiaohongshuSign.generateXT()),
+    'x-xray-traceid': xiaohongshuSign.generateXrayTraceid()
+  })
 
   switch (data.methodType) {
 
     case 'noteDetail': {
-      const noteData = await GlobalGetData(data.methodType, {
+      const { apiPath, Url, Body } = xiaohongshuApiUrls.noteDetail(data)
+      const noteData = await GlobalGetData<OneNote>(data.methodType, {
         ...baseRequestConfig,
-        url: xiaohongshuApiUrls.noteDetail(data).Url,
-        data: xiaohongshuApiUrls.noteDetail(data).Body,
+        url: Url,
+        data: Body,
         headers: {
           ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSPost(
-            xiaohongshuApiUrls.noteDetail(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web',
-            xiaohongshuApiUrls.noteDetail(data).Body
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
+          ...signedHeaders(),
+          'x-s': xiaohongshuSign.generateXSPost(apiPath, a1, 'xhs-pc-web', Body)
         }
       })
 
-      if (hasXiaohongshuNoteCard(noteData)) {
+      if (isRequestError(noteData) ? noteData.amagiError.reason === 'risk_control' : noteData.data?.items?.[0]?.note_card) {
         return noteData
       }
 
       emitLogWarn(`[Xiaohongshu] noteDetail API returned empty note_card for ${data.note_id}, falling back to HTML page`)
-      const noteDetailHtml = await GlobalGetData(`${data.methodType}:html`, {
+      const noteDetailHtml = await GlobalGetData<string>('noteDetail:html', {
         ...baseRequestConfig,
         method: 'GET',
         url: buildXiaohongshuNoteDetailPageUrl(data.note_id, data.xsec_token),
@@ -84,90 +81,103 @@ export const XiaohongshuData = async <T extends keyof XiaohongshuDataOptionsMap>
 
       if (typeof noteDetailHtml === 'string') {
         const htmlDetail = extractXiaohongshuNoteDetailFromHtml(noteDetailHtml, data.note_id, data.xsec_token)
-        if (hasXiaohongshuNoteCard(htmlDetail)) {
+        if (htmlDetail?.data.items?.[0]?.note_card) {
           return htmlDetail
         }
+      } else if (noteDetailHtml.amagiError.reason === 'risk_control') {
+        return noteDetailHtml
       }
 
       return noteData
     }
 
-    case 'noteComments': {
-      const baseRequestConfig: AxiosRequestConfig = {
-        method: 'GET',
-        timeout: 10000,
-        ...requestConfig,
-        headers: {
-          ...defHeaders,
-          ...(requestConfig?.headers ?? {})
-        }
+    case 'noteComments':
+    case 'subComments': {
+      const fetchPage = (cursor: string, number?: number) => {
+        const { apiPath, Url, signParams } = data.methodType === 'subComments'
+          ? xiaohongshuApiUrls.subComments({ ...data, cursor, number })
+          : xiaohongshuApiUrls.noteComments({ ...data, cursor, number })
+
+        return GlobalGetData<NoteComments | SubComments>(data.methodType, {
+          ...baseRequestConfig,
+          method: 'GET',
+          url: Url,
+          headers: {
+            ...baseRequestConfig.headers,
+            ...signedHeaders(),
+            'x-s': xiaohongshuSign.generateXSGet(apiPath, a1, 'xhs-pc-web', signParams),
+            'x-b3-traceid': xiaohongshuSign.generateXB3Traceid()
+          }
+        })
       }
 
-      const commentData = await GlobalGetData(data.methodType, {
-        ...baseRequestConfig,
-        url: xiaohongshuApiUrls.noteComments(data).Url,
-        headers: {
-          ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSGet(
-            xiaohongshuApiUrls.noteComments(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web'
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
-        }
-      })
-      return commentData
+      let page = await fetchPage(data.cursor ?? '', data.number)
+      if (isRequestError(page) || data.number === undefined) return page
+
+      const comments = [...page.data.comments]
+      const requestedCursors = new Set([data.cursor ?? ''])
+      while (comments.length < data.number && page.data.has_more === true &&
+        page.data.cursor && !requestedCursors.has(page.data.cursor)) {
+        requestedCursors.add(page.data.cursor)
+        const nextPage = await fetchPage(page.data.cursor, data.number - comments.length)
+        if (isRequestError(nextPage)) break
+        comments.push(...nextPage.data.comments)
+        page = nextPage
+      }
+
+      return { ...page, data: { ...page.data, comments: comments.slice(0, data.number) } }
     }
 
     case 'emojiList': {
-      const baseRequestConfig: AxiosRequestConfig = {
-        method: 'GET',
-        timeout: 10000,
-        ...requestConfig,
-        headers: {
-          ...defHeaders,
-          ...(requestConfig?.headers ?? {})
-        }
-      }
-
-      const emojiListData = await GlobalGetData(data.methodType, {
+      const { apiPath, Url, signParams } = xiaohongshuApiUrls.emojiList(data)
+      return GlobalGetData<XiaohongshuEmojiList>(data.methodType, {
         ...baseRequestConfig,
-        url: xiaohongshuApiUrls.emojiList(data).Url,
+        method: 'GET',
+        url: Url,
         headers: {
           ...baseRequestConfig.headers,
-          'x-s': xiaohongshuSign.generateXSGet(
-            xiaohongshuApiUrls.emojiList(data).apiPath,
-            xiaohongshuSign.extractA1FromCookie(cookie ?? ''),
-            'xhs-pc-web'
-          ),
-          'x-s-common': xiaohongshuSign.generateXSCommon(cookie ?? ''),
-          'x-t': xiaohongshuSign.generateXT()
+          ...signedHeaders(),
+          'x-s': xiaohongshuSign.generateXSGet(apiPath, a1, 'xhs-pc-web', signParams)
         }
       })
-      return emojiListData
     }
 
     default:
-      throw new Error(`Unknown Xiaohongshu API method: "${(data as any).methodType}"`)
+      throw new Error(`Unknown Xiaohongshu API method: "${(data as { methodType?: string }).methodType}"`)
   }
 }
 
 /**
  * 全局数据获取函数
  */
-const GlobalGetData = async (methodType: string, config: AxiosRequestConfig) => {
+const GlobalGetData = async <T extends { code: number, msg?: string } | string>(
+  methodType: string,
+  config: AxiosRequestConfig
+) => {
   const requestUrl = config.url ?? ''
   try {
-    const response = await fetchData(config)
+    const response = await fetchResponse<T>(config)
     if (isNetworkErrorResult(response)) return unwrapNetworkError(response, methodType)
-    if (typeof response === 'string' && /<html\b[^>]*>/i.test(response)) return response
+    const { status, data } = response
+    if (status === xiaohongshuAPIErrorCode.RISK_CONTROL || status === xiaohongshuAPIErrorCode.RISK_CONTROL_CHALLENGE) {
+      return createRequestError(status, null, {
+        errorDescription: `小红书请求被风控拒绝（HTTP ${status}）`,
+        requestType: methodType,
+        requestUrl,
+        responseCode: String(status),
+        reason: 'risk_control'
+      })
+    }
 
-    if (response?.code === 0) return response
+    if (status < 400 && typeof data === 'string' && methodType === 'noteDetail:html' && /<html\b[^>]*>/i.test(data)) return data
+    if (status < 400 && typeof data !== 'string' && data?.code === 0) return data
 
-    const errorDescription = 'API request failed: ' + (response?.data?.msg ?? response?.msg ?? 'Unknown error') + ', code: ' + response?.code
+    const body = typeof data === 'string' ? undefined : data as { code?: number, data?: { msg?: string }, msg?: string } | undefined
+    const errorDescription = status >= 400
+      ? `小红书请求失败（HTTP ${status}）：${body?.data?.msg ?? body?.msg ?? 'Unknown error'}`
+      : `API request failed: ${body?.data?.msg ?? body?.msg ?? 'Unknown error'}, code: ${body?.code}`
     emitLogError('Xiaohongshu API request failed [' + methodType + ']:', errorDescription)
-    return createRequestError(xiaohongshuAPIErrorCode.ILLEGAL_REQUEST, null, {
+    return createRequestError(status >= 400 ? status : xiaohongshuAPIErrorCode.ILLEGAL_REQUEST, null, {
       errorDescription, requestType: methodType, requestUrl
     })
   } catch (error) {

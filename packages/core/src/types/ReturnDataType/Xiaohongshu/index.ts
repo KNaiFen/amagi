@@ -1,5 +1,6 @@
 import type { HomeFeed } from './HomeFeed/index'
 import type { NoteComments } from './NoteComments/index'
+import type { SubComment } from './NoteComments/NoteComments_V0'
 import type { OneNote } from './OneNote/index'
 import type { SearchNotes } from './SearchNotes/index'
 import type { XiaohongshuEmojiList } from './XiaohongshuEmojiList/index'
@@ -12,6 +13,20 @@ export * from './SearchNotes/index'
 export * from './XiaohongshuEmojiList/index'
 export * from './XiaohongshuUserProfile/index'
 
+export type SubComments = {
+  code: number
+  msg: string
+  success: boolean
+  data: {
+    comments: SubComment[]
+    cursor: string
+    has_more: boolean
+    time: number
+    user_id: string
+    xsec_token: string
+  }
+}
+
 /**
  * 小红书返回类型映射
  */
@@ -19,6 +34,7 @@ export interface XiaohongshuReturnTypeMap {
   homeFeed: HomeFeed
   noteDetail: OneNote
   noteComments: NoteComments
+  subComments: SubComments
   userProfile: XiaohongshuUserProfile
   userNoteList: any
   emojiList: XiaohongshuEmojiList

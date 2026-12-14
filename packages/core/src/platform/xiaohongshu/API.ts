@@ -12,9 +12,8 @@ export type XiaohongshuMethodOptionsWithoutMethodType = {
  * @param params - 参数对象
  * @returns 查询字符串
  */
-const buildQueryString = (params: Record<string, any>): string => {
+const buildQueryString = (params: Record<string, string | number>): string => {
   return Object.entries(params)
-    .filter(([_, value]) => value !== undefined && value !== null)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
     .join('&')
 }
@@ -51,16 +50,36 @@ export const xiaohongshuApiUrls = {
    * @returns 完整的接口URL
    */
   noteComments (data: XiaohongshuMethodOptionsWithoutMethodType['CommentParams']) {
-    const baseUrl = 'https://edith.xiaohongshu.com/api/sns/web/v2/comment/page'
-    const params = {
+    const apiPath = '/api/sns/web/v2/comment/page'
+    const signParams = {
       note_id: data.note_id,
       cursor: data.cursor ?? '',
-      image_formats: ['jpg', 'webp', 'avif'].join(','),
+      image_formats: 'jpg,webp,avif',
       xsec_token: data.xsec_token
     }
     return {
-      apiPath: '/api/sns/web/v2/comment/page',
-      Url: `${baseUrl}?${buildQueryString(params)}`
+      apiPath,
+      Url: `https://edith.xiaohongshu.com${apiPath}?${buildQueryString(signParams)}`,
+      signParams
+    }
+  },
+
+  /** 获取指定评论下的子评论 */
+  subComments (data: XiaohongshuMethodOptionsWithoutMethodType['SubCommentParams']) {
+    const apiPath = '/api/sns/web/v2/comment/sub/page'
+    const signParams = {
+      note_id: data.note_id,
+      root_comment_id: data.root_comment_id,
+      num: Math.min(data.number ?? 10, 10),
+      cursor: data.cursor ?? '',
+      image_formats: 'jpg,webp,avif',
+      top_comment_id: '',
+      xsec_token: data.xsec_token
+    }
+    return {
+      apiPath,
+      Url: `https://edith.xiaohongshu.com${apiPath}?${buildQueryString(signParams)}`,
+      signParams
     }
   },
 
@@ -69,10 +88,11 @@ export const xiaohongshuApiUrls = {
    * @param data - 请求参数
    * @returns 完整的接口URL
    */
-  emojiList (data: XiaohongshuMethodOptionsWithoutMethodType['EmojiListParams']) {
+  emojiList (_data: XiaohongshuMethodOptionsWithoutMethodType['EmojiListParams']) {
     return {
       apiPath: '/api/im/redmoji/detail',
-      Url: 'https://edith.xiaohongshu.com/api/im/redmoji/detail'
+      Url: 'https://edith.xiaohongshu.com/api/im/redmoji/detail',
+      signParams: {}
     }
   },
 }

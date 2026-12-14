@@ -9,6 +9,7 @@
 
 import { DouyinDataOptionsMap, OmitMethodType } from 'amagi/types'
 
+import { extractUifidFromCookie, normalizeDouyinCookie } from './cookie'
 import { douyinSign } from './sign'
 
 /** 去除 methodType 字段后的参数类型 */
@@ -89,14 +90,14 @@ class DouyinAPI {
    */
   constructor (userAgent?: string, cookie?: string) {
     this.browserVersion = extractBrowserVersion(userAgent)
-    const cookieWebId = getCookieValue(cookie, '__kkk_guest_douyin_web_id')
-    const cookieVerifyFp = getCookieValue(cookie, '__kkk_guest_douyin_verify_fp') ?? getCookieValue(cookie, 's_v_web_id')
-    const cookieMsToken = getCookieValue(cookie, 'msToken')
+    const normalizedCookie = normalizeDouyinCookie(cookie).cookie
+    const cookieWebId = getCookieValue(normalizedCookie, '__kkk_guest_douyin_web_id')
+    const cookieVerifyFp = getCookieValue(normalizedCookie, '__kkk_guest_douyin_verify_fp') ?? getCookieValue(normalizedCookie, 's_v_web_id')
 
     this.webId = isNumericId(cookieWebId) ? cookieWebId : undefined
     this.verifyFp = cookieVerifyFp
-    this.msToken = cookieMsToken
-    this.uifid = getCookieValue(cookie, 'UIFID_TEMP')
+    this.msToken = getCookieValue(normalizedCookie, 'msToken') || undefined
+    this.uifid = extractUifidFromCookie(normalizedCookie)
   }
 
   /**
@@ -243,7 +244,7 @@ class DouyinAPI {
       device_id: '7326472315356857893',
       aweme_ids: `[${data.aweme_id}]`,
       request_source: '200',
-      msToken: douyinSign.Mstoken(116),
+      msToken: this.msToken ?? douyinSign.Mstoken(184),
       verifyFp: fp,
       fp
     }
@@ -505,7 +506,7 @@ class DouyinAPI {
       effective_type: '4g',
       round_trip_time: '350',
       webid: '7347329698282833447',
-      msToken: douyinSign.Mstoken(116),
+      msToken: this.msToken ?? douyinSign.Mstoken(184),
       verifyFp: fp,
       fp
     }
@@ -535,7 +536,7 @@ class DouyinAPI {
       is_need_double_stream: 'false',
       insert_task_id: '',
       live_reason: '',
-      msToken: douyinSign.Mstoken(116),
+      msToken: this.msToken ?? douyinSign.Mstoken(184),
       verifyFp: fp,
       fp
     }
@@ -569,7 +570,7 @@ class DouyinAPI {
       downlink: '1.55',
       round_trip_time: '200',
       webid: '7487210762873685515',
-      msToken: douyinSign.Mstoken(116),
+      msToken: this.msToken ?? douyinSign.Mstoken(184),
       verifyFp: fp,
       fp
     }

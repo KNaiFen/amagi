@@ -9,9 +9,10 @@ import { mergeRequestConfig } from '../../../server/request-config'
 import type {
   XiaohongshuCommentsOptions,
   XiaohongshuNoteDetailOptions,
+  XiaohongshuSubCommentsOptions,
 } from '../types'
 import { fetchEmojiList } from './misc'
-import { fetchNoteComments, fetchNoteDetail } from './note'
+import { fetchNoteComments, fetchNoteDetail, fetchSubComments } from './note'
 
 import type { IBoundXiaohongshuFetcher, IXiaohongshuFetcher } from './types'
 
@@ -38,6 +39,7 @@ export type { IBoundXiaohongshuFetcher, IXiaohongshuFetcher } from './types'
 export const xiaohongshuFetcher = {
   fetchNoteDetail,
   fetchNoteComments,
+  fetchSubComments,
   fetchEmojiList
 } as IXiaohongshuFetcher
 
@@ -69,6 +71,8 @@ export function createBoundXiaohongshuFetcher (
       fetchNoteDetail(options, cookie, resolveRequestConfig(reqConfig)),
     fetchNoteComments: (options: XiaohongshuCommentsOptions, reqConfig?: RequestConfig) =>
       fetchNoteComments(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchSubComments: (options: XiaohongshuSubCommentsOptions, reqConfig?: RequestConfig) =>
+      fetchSubComments(options, cookie, resolveRequestConfig(reqConfig)),
     fetchEmojiList: (options, reqConfig?: RequestConfig) =>
       fetchEmojiList(options, cookie, resolveRequestConfig(reqConfig))
   }

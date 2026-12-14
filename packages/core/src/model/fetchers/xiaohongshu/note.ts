@@ -7,7 +7,7 @@ import { RequestConfig } from 'amagi/server'
 import { XiaohongshuDataOptionsMap } from 'amagi/types'
 import { Result } from 'amagi/validation'
 
-import type { ConditionalReturnType, TypeMode, XiaohongshuCommentsOptions, XiaohongshuNoteDetailOptions } from '../types'
+import type { ConditionalReturnType, TypeMode, XiaohongshuCommentsOptions, XiaohongshuNoteDetailOptions, XiaohongshuSubCommentsOptions } from '../types'
 import { fetchXiaohongshuInternal } from './internal'
 
 /**
@@ -59,3 +59,10 @@ export async function fetchNoteComments<M extends TypeMode = 'loose'> (
 ): Promise<Result<ConditionalReturnType<XiaohongshuDataOptionsMap['noteComments']['data'], M>>> {
   return fetchXiaohongshuInternal('noteComments', options, { cookie, requestConfig })
 }
+
+/** 获取小红书指定评论下的子评论 */
+export const fetchSubComments: import('./types').IXiaohongshuFetcher['fetchSubComments'] = (
+  options: XiaohongshuSubCommentsOptions,
+  cookie?: string,
+  requestConfig?: RequestConfig
+) => fetchXiaohongshuInternal('subComments', options, { cookie, requestConfig })

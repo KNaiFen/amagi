@@ -77,4 +77,5 @@ export type {
 export type {
   XiaohongshuCommentsOptions,
   XiaohongshuNoteDetailOptions,
+  XiaohongshuSubCommentsOptions,
 } from './xiaohongshu/types'

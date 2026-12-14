@@ -51,7 +51,7 @@ type InfoList = {
   [property: string]: any
 }
 
-type SubComment = {
+export type SubComment = {
   at_users: string[]
   content: string
   create_time: number

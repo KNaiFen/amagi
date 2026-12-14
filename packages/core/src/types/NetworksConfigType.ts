@@ -52,6 +52,8 @@ export type ErrorDetail = {
    * 个别平台可能不存在
    */
   responseCode?: string
+  /** 明确拒绝的原因，供调用方决定是否重试 */
+  reason?: 'signature_rejected' | 'risk_control'
 }
 
 /** 未知错误 */
@@ -186,6 +188,9 @@ export enum kuaishouAPIErrorCode {
 
 /** 小红书平台API错误码 */
 export enum xiaohongshuAPIErrorCode {
+  /** HTTP 风控拒绝 */
+  RISK_CONTROL = 461,
+  RISK_CONTROL_CHALLENGE = 471,
   /** Cookie无效或已过期 */
   COOKIE = 'INVALID_COOKIE',
   /** 未知错误 */

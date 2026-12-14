@@ -4,6 +4,7 @@
  */
 
 import { emitApiError, emitApiSuccess } from 'amagi/model/events'
+import { isRequestError } from 'amagi/model/request-error'
 import { DouyinDataOptionsMap } from 'amagi/types'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 import { createErrorResponse, createSuccessResponse, Result, validateDouyinParams } from 'amagi/validation'
@@ -39,6 +40,11 @@ export async function fetchDouyinInternal<T extends keyof DouyinDataOptionsMap> 
     const apiParams = { ...validatedParams } as DouyinDataOptionsMap[T]['opt']
     const rawData = await DouyinData(apiParams, config.cookie, config.requestConfig)
     const duration = Date.now() - startTime
+
+    if (isRequestError(rawData)) {
+      emitApiError({ platform: 'douyin', methodType, errorCode: rawData.code, errorMessage: rawData.amagiMessage, duration })
+      return createErrorResponse(rawData, rawData.amagiMessage, typeof rawData.code === 'number' ? rawData.code : 500)
+    }
 
     if (rawData.data === '' || rawData.status_code !== 0) {
       emitApiError({

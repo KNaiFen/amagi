@@ -22,7 +22,6 @@ import type { BilibiliMethodOptMap } from './BilibiliAPIParams'
 import type { DouyinMethodOptMap } from './DouyinAPIParams'
 import type { KuaishouMethodOptMap } from './KuaishouAPIParams'
 import type {
-  amagiAPIErrorCode,
   bilibiliAPIErrorCode,
   douoyinAPIErrorCode,
   ErrorDetail,
@@ -132,7 +131,7 @@ export type APIErrorType<T extends 'douyin' | 'bilibili' | 'kuaishou' | 'xiaohon
   ? kuaishouAPIErrorCode
   : T extends 'xiaohongshu'
   ? xiaohongshuAPIErrorCode
-  : amagiAPIErrorCode,
+  : string | number,
   /** 错误时的响应数据 */
   data: any,
   /** amagi 错误详情 */
