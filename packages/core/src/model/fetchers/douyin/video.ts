@@ -9,6 +9,7 @@ import { Result } from 'amagi/validation'
 
 import type { ConditionalReturnType, DouyinDanmakuOptions, DouyinWorkOptions, TypeMode } from '../types'
 import { fetchDouyinInternal } from './internal'
+import type { DouyinMixAwemeOptions } from './types'
 
 /**
  * 聚合解析抖音作品数据 (自动识别作品类型)
@@ -29,6 +30,14 @@ export async function parseWork<M extends TypeMode = 'loose'> (
   requestConfig?: RequestConfig
 ): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['parseWork'], M>>> {
   return fetchDouyinInternal('parseWork', options, { cookie, requestConfig })
+}
+
+export async function fetchMixAweme<M extends TypeMode = 'loose'> (
+  options: DouyinMixAwemeOptions,
+  cookie?: string,
+  requestConfig?: RequestConfig
+): Promise<Result<ConditionalReturnType<DouyinReturnTypeMap['mixAweme'], M>>> {
+  return fetchDouyinInternal('mixAweme', options, { cookie, requestConfig })
 }
 
 /**

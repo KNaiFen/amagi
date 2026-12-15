@@ -122,6 +122,14 @@ export interface DouyinMethodOptionsMap {
     methodType: 'emojiList'
   }
 
+  /** 获取合集或短剧作品 */
+  MixAwemeParams: {
+    methodType: 'mixAweme'
+    mix_id: string
+    number?: number
+    cursor?: number
+  }
+
   /** 获取弹幕数据 */
   DanmakuParams: {
     methodType: 'danmakuList'
@@ -152,6 +160,7 @@ export interface DouyinMethodOptionsMap {
  */
 export type DouyinMethodOptMap = {
   parseWork: DouyinMethodOptionsMap['WorkParams']
+  mixAweme: DouyinMethodOptionsMap['MixAwemeParams']
   comments: DouyinMethodOptionsMap['CommentParams']
   userProfile: DouyinMethodOptionsMap['UserParams']
   userVideoList: DouyinMethodOptionsMap['UserListParams']
@@ -164,3 +173,5 @@ export type DouyinMethodOptMap = {
   commentReplies: DouyinMethodOptionsMap['CommentReplyParams']
   danmakuList: DouyinMethodOptionsMap['DanmakuParams']
 }
+
+export type MixAwemeParams = DouyinMethodOptionsMap['MixAwemeParams']

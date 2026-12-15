@@ -53,7 +53,7 @@ export type ErrorDetail = {
    */
   responseCode?: string
   /** 明确拒绝的原因，供调用方决定是否重试 */
-  reason?: 'signature_rejected' | 'risk_control'
+  reason?: 'signature_rejected' | 'risk_control' | 'not_found'
 }
 
 /** 未知错误 */

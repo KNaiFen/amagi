@@ -168,6 +168,20 @@ class DouyinAPI {
     return `${baseUrl}?${buildQueryString(params)}`
   }
 
+  /** 获取合集或短剧作品 */
+  getMixAweme (data: DouyinMethodOptionsWithoutMethodType['mixAweme']): string {
+    const webId = this.getWebId()
+    const params = {
+      ...this.getBaseParams(),
+      mix_id: data.mix_id,
+      cursor: data.cursor ?? 0,
+      count: data.number ?? 20,
+      ...(webId && { webid: webId }),
+      ...(this.uifid && { uifid: this.uifid })
+    }
+    return `https://www.douyin.com/aweme/v1/web/mix/aweme/?${buildQueryString(params)}`
+  }
+
   /** 获取评论数据 */
   getComments (data: DouyinMethodOptionsWithoutMethodType['comments']): string {
     const baseUrl = 'https://www.douyin.com/aweme/v1/web/comment/list/'

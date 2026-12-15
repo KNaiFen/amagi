@@ -8,6 +8,7 @@ import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
 
 import type { BoundMethodOverload, BoundNoParamMethodOverload } from '../shared/overload-types'
 import { mergeRequestConfig } from '../../../server/request-config'
+import { fetchDouyinShareCarrierParse, fetchDouyinShareSettings } from '../../../platform/douyin/shareCarrier'
 import { fetchCommentReplies, fetchWorkComments } from './comment'
 import { fetchEmojiList, fetchLiveRoomInfo, fetchMusicInfo } from './misc'
 import { searchContent } from './search'
@@ -16,6 +17,7 @@ import type {
   DouyinCommentsOptions,
   DouyinDanmakuOptions,
   DouyinLiveRoomOptions,
+  DouyinMixAwemeOptions,
   DouyinMusicOptions,
   DouyinSearchOptions,
   DouyinUserListOptions,
@@ -23,7 +25,7 @@ import type {
   DouyinWorkOptions
 } from './types'
 import { fetchUserFavoriteList, fetchUserProfile, fetchUserRecommendList, fetchUserVideoList } from './user'
-import { fetchDanmakuList, parseWork } from './video'
+import { fetchDanmakuList, fetchMixAweme, parseWork } from './video'
 
 /**
  * 绑定了 Cookie 的抖音 Fetcher 接口
@@ -33,6 +35,9 @@ export interface IBoundDouyinFetcher {
 
   /** 聚合解析抖音作品数据 (自动识别作品类型) */
   parseWork: BoundMethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['parseWork']>
+  fetchMixAweme: BoundMethodOverload<DouyinMixAwemeOptions, DouyinReturnTypeMap['mixAweme']>
+  fetchShareSettings: typeof fetchDouyinShareSettings
+  fetchShareCarrierParse: typeof fetchDouyinShareCarrierParse
 
   /** 获取抖音视频弹幕数据 */
   fetchDanmakuList: BoundMethodOverload<DouyinDanmakuOptions, DouyinReturnTypeMap['danmakuList']>
@@ -97,6 +102,9 @@ export function createBoundDouyinFetcher (
 
   return {
     parseWork: (options, reqConfig?: RequestConfig) => parseWork(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchMixAweme: (options, reqConfig?: RequestConfig) => fetchMixAweme(options, cookie, resolveRequestConfig(reqConfig)),
+    fetchShareSettings: (reqConfig) => fetchDouyinShareSettings(resolveRequestConfig(reqConfig)),
+    fetchShareCarrierParse: (options, reqConfig) => fetchDouyinShareCarrierParse(options, resolveRequestConfig(reqConfig)),
     fetchDanmakuList: (options, reqConfig?: RequestConfig) => fetchDanmakuList(options, cookie, resolveRequestConfig(reqConfig)),
 
     // 评论

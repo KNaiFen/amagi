@@ -4,12 +4,13 @@
  */
 
 // 导入所有函数用于组装 fetcher 对象
+import { fetchDouyinShareCarrierParse as fetchShareCarrierParse, fetchDouyinShareSettings as fetchShareSettings } from '../../../platform/douyin/shareCarrier'
 import { fetchCommentReplies, fetchWorkComments } from './comment'
 import { fetchEmojiList, fetchLiveRoomInfo, fetchMusicInfo } from './misc'
 import { searchContent } from './search'
 import type { IDouyinFetcher } from './types'
 import { fetchUserFavoriteList, fetchUserProfile, fetchUserRecommendList, fetchUserVideoList } from './user'
-import { fetchDanmakuList, parseWork } from './video'
+import { fetchDanmakuList, fetchMixAweme, parseWork } from './video'
 
 // 导出所有 API 函数
 export * from './comment'
@@ -23,7 +24,7 @@ export type { IBoundDouyinFetcher } from './bound'
 export { createBoundDouyinFetcher } from './bound'
 
 // 导出接口类型
-export type { IDouyinFetcher } from './types'
+export type { DouyinMixAwemeOptions, IDouyinFetcher } from './types'
 
 /**
  * 抖音数据获取器
@@ -37,6 +38,9 @@ export type { IDouyinFetcher } from './types'
  */
 export const douyinFetcher = {
   parseWork,
+  fetchMixAweme,
+  fetchShareSettings,
+  fetchShareCarrierParse,
   fetchDanmakuList,
 
   // 评论

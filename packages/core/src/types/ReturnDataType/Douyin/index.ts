@@ -4,6 +4,7 @@ import type { DyDanmakuList } from './DyDanmakuList/index'
 import type { DyEmojiList } from './EmojiList/index'
 import type { DyEmojiProList } from './EmojiProList/index'
 import type { DyImageAlbumWork } from './ImageAlbumWork/index'
+import type { MixAweme } from './MixAweme'
 import type { DyMusicWork } from './MusicWork/index'
 import type { SearchInfoGeneralData, SearchInfoUser, SearchInfoVideo } from './SearchInfo'
 import type { DySlidesWork } from './SlidesWork/index'
@@ -25,6 +26,7 @@ export * from './DyDanmakuList/index'
 export * from './EmojiList/index'
 export * from './EmojiProList/index'
 export * from './ImageAlbumWork/index'
+export * from './MixAweme'
 export * from './MusicWork/index'
 export * from './SearchInfo/index'
 export * from './SlidesWork/index'
@@ -42,6 +44,7 @@ export * from './WorkComments/index'
  */
 export interface DouyinReturnTypeMap {
   parseWork: DyVideoWork | DyImageAlbumWork | DySlidesWork | DyImageAlbumWork & ArticleWork
+  mixAweme: MixAweme
   textWork: ArticleWork
   videoWork: DyVideoWork
   imageAlbumWork: DyImageAlbumWork

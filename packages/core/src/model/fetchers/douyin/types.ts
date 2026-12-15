@@ -9,6 +9,10 @@ import { Result } from 'amagi/validation'
 
 import type { MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
 import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
+import type { MixAwemeParams } from '../../../types/DouyinAPIParams'
+import type { fetchDouyinShareCarrierParse, fetchDouyinShareSettings } from '../../../platform/douyin/shareCarrier'
+
+export type DouyinMixAwemeOptions = Omit<MixAwemeParams, 'methodType'> & BaseRequestOptions
 
 // ============================================================================
 // 抖音 Options 类型定义
@@ -110,6 +114,9 @@ export interface IDouyinFetcher {
    * 聚合解析抖音作品数据 (自动识别作品类型)
    */
   parseWork: MethodOverload<DouyinWorkOptions, DouyinReturnTypeMap['parseWork']>
+  fetchMixAweme: MethodOverload<DouyinMixAwemeOptions, DouyinReturnTypeMap['mixAweme']>
+  fetchShareSettings: typeof fetchDouyinShareSettings
+  fetchShareCarrierParse: typeof fetchDouyinShareCarrierParse
 
   /**
    * 获取抖音视频弹幕数据

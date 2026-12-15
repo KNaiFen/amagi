@@ -53,6 +53,10 @@ export * from 'amagi/platform'
 export * from 'amagi/server'
 export * from 'amagi/types'
 export { refreshCredential } from './platform/bilibili/cookieRefresh'
+export { extractDouyinShareTarget, extractDouyinWorkId } from './platform/douyin/shareCarrier'
+export type {
+  DouyinShareCarrierData, DouyinShareCarrierOptions, DouyinShareRequestConfig, DouyinShareSettings, DouyinShareTarget
+} from './platform/douyin/shareCarrier'
 export type {
   BilibiliCredential,
   BilibiliCredentialRefreshOptions,
@@ -82,7 +86,7 @@ export {
   createBoundXiaohongshuFetcher
 } from './model/fetchers'
 export type { BilibiliFetcher, BoundBilibiliFetcher, IBilibiliFetcher, IBoundBilibiliFetcher } from './model/fetchers/bilibili'
-export type { BoundDouyinFetcher, DouyinFetcher, IBoundDouyinFetcher, IDouyinFetcher } from './model/fetchers/douyin'
+export type { BoundDouyinFetcher, DouyinFetcher, DouyinMixAwemeOptions, IBoundDouyinFetcher, IDouyinFetcher } from './model/fetchers/douyin'
 export type { BoundKuaishouFetcher, IBoundKuaishouFetcher, IKuaishouFetcher, KuaishouFetcher } from './model/fetchers/kuaishou'
 export type { BoundXiaohongshuFetcher, IBoundXiaohongshuFetcher, IXiaohongshuFetcher, XiaohongshuFetcher } from './model/fetchers/xiaohongshu'
 

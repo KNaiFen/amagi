@@ -121,9 +121,17 @@ export const DouyinDanmakuParamsSchema: zod.ZodType<DouyinMethodOptionsMap['Danm
   }
 )
 
+export const DouyinMixAwemeParamsSchema: zod.ZodType<DouyinMethodOptionsMap['MixAwemeParams']> = zod.object({
+  methodType: zod.literal('mixAweme'),
+  mix_id: zod.string().trim().min(1),
+  number: zod.number().int().positive().optional(),
+  cursor: zod.number().int().nonnegative().optional()
+})
+
 /** 抖音参数验证模式映射 */
 export const DouyinValidationSchemas = {
   parseWork: DouyinWorkParamsSchema,
+  mixAweme: DouyinMixAwemeParamsSchema,
   comments: DouyinCommentParamsSchema,
   userProfile: DouyinUserParamsSchema,
   userVideoList: DouyinUserListParamsSchema,

@@ -16,7 +16,7 @@ import { RequestConfig } from 'amagi/server'
 import { APIErrorType, DouyinDataOptionsMap } from 'amagi/types'
 import { douoyinAPIErrorCode } from 'amagi/types/NetworksConfigType'
 import { DouyinReturnTypeMap } from 'amagi/types/ReturnDataType/Douyin'
-import { DouyinDanmakuParamsSchema } from 'amagi/validation/douyin'
+import { DouyinDanmakuParamsSchema, DouyinMixAwemeParamsSchema } from 'amagi/validation/douyin'
 import { AxiosRequestConfig } from 'axios'
 
 import { createDouyinApiUrls } from './API'
@@ -105,6 +105,51 @@ export const DouyinData = async <T extends keyof DouyinDataOptionsMap> (
         url: buildSignedUrl(url, signType, userAgent)
       })
       return result
+    }
+
+    case 'mixAweme': {
+      const { mix_id, number = 20, cursor = 0 } = DouyinMixAwemeParamsSchema.parse(data)
+      const works = new Map<string, DouyinReturnTypeMap['mixAweme']['aweme_list'][number]>()
+      const cursors = new Set<number>([cursor])
+      let lastPage: DouyinReturnTypeMap['mixAweme'] | undefined
+      let currentCursor = cursor
+
+      for (let page = 0; page < 15 && works.size < number; page++) {
+        const url = buildSignedUrl(douyinApiUrls.getMixAweme({
+          mix_id, cursor: currentCursor, number: Math.min(20, number - works.size)
+        }), signType, userAgent)
+        const raw = await GlobalGetData<DouyinReturnTypeMap['mixAweme']>(data.methodType, { ...baseRequestConfig, url })
+        const list: unknown = raw?.aweme_list
+        const error = isRequestError(raw) ? raw : (
+          (raw?.status_code !== undefined && raw.status_code !== 0) || !Array.isArray(list) ||
+          !list.every(work => typeof work?.aweme_id === 'string' && work.aweme_id) ||
+          (list.length > 0 && hasDouyinMorePages(raw.has_more) && (!Number.isSafeInteger(raw.cursor) || raw.cursor < 0))
+            ? createRequestError(typeof raw?.status_code === 'number' && raw.status_code !== 0 ? raw.status_code : 502, raw, {
+              errorDescription: '抖音合集接口返回异常',
+              requestType: data.methodType,
+              requestUrl: url
+            })
+            : undefined
+        )
+        if (error) {
+          if (!lastPage) return error
+          lastPage.incomplete = true
+          break
+        }
+
+        const currentPage: DouyinReturnTypeMap['mixAweme'] = {
+          ...raw, status_code: 0, cursor: raw.cursor ?? currentCursor, has_more: hasDouyinMorePages(raw.has_more) ? 1 : 0
+        }
+        lastPage = currentPage
+        for (const work of currentPage.aweme_list) {
+          if (!works.has(work.aweme_id)) works.set(work.aweme_id, work)
+        }
+
+        if (!currentPage.has_more || !currentPage.aweme_list.length || cursors.has(currentPage.cursor)) break
+        cursors.add(currentPage.cursor)
+        currentCursor = currentPage.cursor
+      }
+      return { ...lastPage, aweme_list: [...works.values()].slice(0, number) }
     }
 
     case 'comments': {
@@ -746,6 +791,11 @@ const GlobalGetData = async <T = AxiosRequestConfig['data']>(
     }
 
     const filterReason = body?.filter_detail?.filter_reason
+    if (type === 'mixAweme' && (status < 200 || status >= 300)) {
+      return createRequestError(status, null, {
+        errorDescription: '抖音合集接口 HTTP 请求失败', requestType: type, requestUrl, responseCode: String(status)
+      })
+    }
     if (data && !filterReason) return data
 
     const reason = filterReason || '接口返回内容为空，你的抖音ck可能已经失效！'
