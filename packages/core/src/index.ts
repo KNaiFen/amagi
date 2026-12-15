@@ -52,6 +52,12 @@ export * from 'amagi/model'
 export * from 'amagi/platform'
 export * from 'amagi/server'
 export * from 'amagi/types'
+export { refreshCredential } from './platform/bilibili/cookieRefresh'
+export type {
+  BilibiliCredential,
+  BilibiliCredentialRefreshOptions,
+  BilibiliCredentialRefreshResult
+} from './platform/bilibili/cookieRefresh'
 
 // v6 新增导出 - 事件系统
 export type {

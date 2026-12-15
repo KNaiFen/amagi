@@ -7,6 +7,7 @@ import { RequestConfig } from 'amagi/server'
 import { BilibiliReturnTypeMap } from 'amagi/types/ReturnDataType/Bilibili'
 import { Result } from 'amagi/validation'
 
+import type { refreshCredential } from '../../../platform/bilibili/cookieRefresh'
 import type { BoundMethodOverload, MethodOverload, NoParamMethodOverload } from '../shared/overload-types'
 import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
 
@@ -228,6 +229,8 @@ export interface IBilibiliFetcher {
    * 检查B站登录二维码扫描状态
    */
   checkQrcodeStatus: MethodOverload<BilibiliQrcodeStatusOptions, BilibiliReturnTypeMap['qrcodeStatus']>
+
+  refreshCredential: typeof refreshCredential
 
   /**
    * 从 v_voucher 申请验证码

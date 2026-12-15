@@ -7,6 +7,8 @@ import { RequestConfig } from 'amagi/server'
 import { BilibiliReturnTypeMap } from 'amagi/types/ReturnDataType/Bilibili'
 import { Result } from 'amagi/validation'
 
+import { refreshCredential } from '../../../platform/bilibili/cookieRefresh'
+import { mergeRequestConfig } from '../../../server/request-config'
 import type { BoundMethodOverload, BoundNoParamMethodOverload } from '../shared/overload-types'
 import type { BaseRequestOptions, ConditionalReturnType, TypeMode } from '../types'
 import { fetchArticleContent, fetchArticleInfo } from './article'
@@ -104,6 +106,8 @@ export interface IBoundBilibiliFetcher {
   /** 检查B站登录二维码扫描状态 */
   checkQrcodeStatus: BoundMethodOverload<BilibiliQrcodeStatusOptions, BilibiliReturnTypeMap['qrcodeStatus']>
 
+  refreshCredential: (options: Parameters<typeof refreshCredential>[0], requestConfig?: RequestConfig) => ReturnType<typeof refreshCredential>
+
   /** 从 v_voucher 申请验证码 */
   requestCaptchaFromVoucher: BoundMethodOverload<BilibiliApplyCaptchaOptions, BilibiliReturnTypeMap['captchaFromVoucher']>
 
@@ -168,6 +172,7 @@ export function createBoundBilibiliFetcher (
     fetchLoginStatus: (options) => fetchLoginStatus(options, cookie, requestConfig),
     requestLoginQrcode: (options) => requestLoginQrcode(options, cookie, requestConfig),
     checkQrcodeStatus: (options) => checkQrcodeStatus(options, cookie, requestConfig),
+    refreshCredential: (options, override) => refreshCredential(options, cookie, mergeRequestConfig(requestConfig, override)),
     requestCaptchaFromVoucher: (options) => requestCaptchaFromVoucher(options, cookie, requestConfig),
     validateCaptchaResult: (options) => validateCaptchaResult(options, cookie, requestConfig),
 

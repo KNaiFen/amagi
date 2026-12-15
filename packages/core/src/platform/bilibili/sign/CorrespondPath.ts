@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 
-const publicKey = await crypto.subtle.importKey(
+const publicKey = crypto.subtle.importKey(
   'jwk',
   {
     kty: 'RSA',
@@ -19,7 +19,7 @@ const publicKey = await crypto.subtle.importKey(
  */
 const getCorrespondPath = async (timestamp: number): Promise<string> => {
   const data = new TextEncoder().encode(`refresh_${timestamp}`)
-  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, publicKey, data))
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, await publicKey, data))
   return encrypted.reduce((str, c) => str + c.toString(16).padStart(2, '0'), '')
 }
 

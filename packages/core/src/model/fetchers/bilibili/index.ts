@@ -4,6 +4,7 @@
  */
 
 // 导入所有函数用于组装 fetcher 对象
+import { refreshCredential } from '../../../platform/bilibili/cookieRefresh'
 import { fetchArticleContent, fetchArticleInfo } from './article'
 import { checkQrcodeStatus, fetchLoginStatus, requestCaptchaFromVoucher, requestLoginQrcode, validateCaptchaResult } from './auth'
 import { fetchBangumiInfo, fetchBangumiStreamUrl } from './bangumi'
@@ -75,6 +76,7 @@ export const bilibiliFetcher = {
   fetchLoginStatus,
   requestLoginQrcode,
   checkQrcodeStatus,
+  refreshCredential,
   requestCaptchaFromVoucher,
   validateCaptchaResult,
 
