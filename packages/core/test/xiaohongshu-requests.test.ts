@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { AxiosAdapter } from 'axios'
+import { type AxiosAdapter, AxiosHeaders } from 'axios'
 
 import { createAmagiClient, type NoteComments, type Result, type SubComments, xiaohongshuFetcher, xiaohongshuSign } from '../src'
 import vectors from './fixtures/xhshow-vectors.json'
@@ -16,14 +16,29 @@ const commentPage = (ids: string[], cursor: string, has_more: boolean) => ({
 const empty = { code: 0, success: true, data: {} }
 
 for (const status of [461, 471]) {
-  for (const body of [empty, '<html><body>blocked</body></html>']) {
-    test(`Xiaohongshu detail retains HTTP ${status} for ${typeof body} without HTML fallback`, async () => {
+  for (const { label, body, headers, diagnostic } of [
+    { label: 'object', body: empty, headers: {}, diagnostic: '' },
+    { label: 'string', body: '<html><body>blocked</body></html>', headers: {}, diagnostic: '' },
+    {
+      label: 'valid verifytype', body: { ...empty, msg: '成功', detail: 'private-response-body' },
+      headers: { verifytype: '301', verifyuuid: 'private-verify-uuid', 'set-cookie': 'private-cookie' },
+      diagnostic: '，verifyType=301'
+    },
+    {
+      label: 'mixed-case AxiosHeaders with array values', body: empty,
+      headers: new AxiosHeaders({ VerifyType: [' 301 ', 'extra'] }), diagnostic: '，verifyType=301'
+    },
+    { label: 'invalid verifytype', body: empty, headers: { verifytype: '301/redact' }, diagnostic: '' },
+    { label: 'overlong verifytype', body: empty, headers: { verifytype: 'a'.repeat(33) }, diagnostic: '' }
+  ]) {
+    test(`Xiaohongshu detail retains HTTP ${status} for ${label} without HTML fallback`, async () => {
       let requests = 0
       const adapter: AxiosAdapter = async config => {
         requests++
+        assert.equal(config.method, 'post')
         assert.equal(config.headers.get('x-t')?.toString().length, 13)
         assert.match(String(config.headers.get('x-xray-traceid')), /^[a-f0-9]{32}$/)
-        return { config, data: body, headers: {}, status, statusText: 'Blocked' }
+        return { config, data: body, headers, status, statusText: 'Blocked' }
       }
 
       const client = createAmagiClient({ cookies: { xiaohongshu: cookie }, request: { adapter } })
@@ -32,17 +47,24 @@ for (const status of [461, 471]) {
       assert.equal(result.success, false)
       assert.equal(result.code, status)
       assert.match(result.message, /小红书请求被风控拒绝/)
+      assert.equal(result.message, `小红书请求被风控拒绝（HTTP ${status}${diagnostic}）`)
+      assert.equal(result.error.amagiError.errorDescription, result.message)
       assert.equal(result.error.amagiError.reason, 'risk_control')
+      assert.equal(result.error.amagiError.responseCode, String(status))
+      assert.doesNotMatch(JSON.stringify(result), /private-response-body|private-verify-uuid|private-cookie/)
     })
   }
 }
 
 test('Xiaohongshu detail still falls back to HTML on an empty HTTP 200 note card', async () => {
   const urls: string[] = []
-  const state = { note: { noteDetailMap: { 'note-1': { note: { noteId: 'note-1', title: 'HTML 标题' } } } } }
+  const state = `{
+    "NoteIds":new Set([]),
+    "note":{"noteDetailMap":{"note-1":{"note":{"noteId":"note-1","title":"HTML 标题","desc": undefined}}}}
+  }`
   const adapter: AxiosAdapter = async config => {
     urls.push(new URL(config.url!).pathname)
-    const data = urls.length === 1 ? empty : `<html><script>window.__INITIAL_STATE__=${JSON.stringify(state)}</script></html>`
+    const data = urls.length === 1 ? empty : `<html><script>window.__INITIAL_STATE__=${state}</script></html>`
     return { config, data, headers: {}, status: 200, statusText: 'OK' }
   }
   const result = await createAmagiClient({
@@ -52,6 +74,7 @@ test('Xiaohongshu detail still falls back to HTML on an empty HTTP 200 note card
   assert.deepEqual(urls, ['/api/sns/web/v1/feed', '/discovery/item/note-1'])
   assert.equal(result.success, true)
   assert.equal(result.data.data.items[0].note_card.title, 'HTML 标题')
+  assert.equal(result.data.data.items[0].note_card.desc, null)
 })
 
 const fetchers: Record<string, (adapter: AxiosAdapter, number?: number) => Promise<Result<NoteComments | SubComments>>> = {

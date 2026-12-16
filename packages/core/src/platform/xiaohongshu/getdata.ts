@@ -158,10 +158,16 @@ const GlobalGetData = async <T extends { code: number, msg?: string } | string>(
   try {
     const response = await fetchResponse<T>(config)
     if (isNetworkErrorResult(response)) return unwrapNetworkError(response, methodType)
-    const { status, data } = response
+    const { status, data, headers } = response
     if (status === xiaohongshuAPIErrorCode.RISK_CONTROL || status === xiaohongshuAPIErrorCode.RISK_CONTROL_CHALLENGE) {
+      const header = headers && typeof headers.get === 'function'
+        ? headers.get('verifytype')
+        : Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === 'verifytype')?.[1]
+      const value = Array.isArray(header) ? header[0] : header
+      const verifyType = typeof value === 'string' ? value.trim() : ''
+      const diagnostic = /^[A-Za-z0-9_-]{1,32}$/.test(verifyType) ? `，verifyType=${verifyType}` : ''
       return createRequestError(status, null, {
-        errorDescription: `小红书请求被风控拒绝（HTTP ${status}）`,
+        errorDescription: `小红书请求被风控拒绝（HTTP ${status}${diagnostic}）`,
         requestType: methodType,
         requestUrl,
         responseCode: String(status),

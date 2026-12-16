@@ -46,11 +46,39 @@ const extractInitialStateFromHtml = (html: string) => {
     return null
   }
 
+  const source = match[1]
+  // 字符串作为完整词元保留；Set 只在其参数数组结束时去掉右括号。
+  const tokens = /"(?:[^"\\]|\\[\s\S])*"|(?<![\w$])(?:undefined(?![\w$])|new\s+Set\s*\(\s*(\[|\)))|\[|\]/g
+  const setEnd = /\s*\)/y
+  const setDepths: number[] = []
+  let arrayDepth = 0
+  let offset = 0
+  let json = ''
+
+  for (const token of source.matchAll(tokens)) {
+    const [value, setArgument] = token
+    json += source.slice(offset, token.index)
+    offset = token.index + value.length
+
+    if (setArgument === '[' || value === '[') {
+      arrayDepth++
+      if (setArgument === '[') setDepths.push(arrayDepth)
+    } else if (value === ']') {
+      if (setDepths.at(-1) === arrayDepth) {
+        setEnd.lastIndex = offset
+        if (!setEnd.test(source)) return null
+        offset = setEnd.lastIndex
+        setDepths.pop()
+      }
+      arrayDepth--
+    }
+
+    json += setArgument === ')' ? '[]' : setArgument ?? (value === 'undefined' ? 'null' : value)
+  }
+
   try {
-    const jsonStr = match[1].replace(/:undefined/g, ':null')
-    return JSON.parse(jsonStr)
-  } catch (error) {
-    console.error('解析 __INITIAL_STATE__ 失败:', error)
+    return JSON.parse(json + source.slice(offset))
+  } catch {
     return null
   }
 }
@@ -90,7 +118,7 @@ const resolveXiaohongshuHtmlNote = (
   }
 
   const resolvedNoteId = (() => {
-    if (noteId && noteDetailMap[noteId]) return noteId
+    if (noteId) return Object.hasOwn(noteDetailMap, noteId) ? noteId : undefined
     const currentNoteId = state?.note?.currentNoteId
     if (currentNoteId && noteDetailMap[currentNoteId]) return currentNoteId
     return Object.keys(noteDetailMap)[0]
@@ -102,6 +130,9 @@ const resolveXiaohongshuHtmlNote = (
 
   const rawNote = noteDetailMap[resolvedNoteId]?.note
   if (!rawNote || typeof rawNote !== 'object') {
+    return null
+  }
+  if (noteId && [rawNote.noteId, rawNote.note_id].some(id => id != null && id !== '' && id !== noteId)) {
     return null
   }
 
